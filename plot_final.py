@@ -25,6 +25,7 @@ C_EDGE = "#9a9a9a"
 
 VMIN, VMAX, STEP = -6.0, 12.0, 0.5
 MAP_X0, MAP_X1 = 100.0, 290.0          # 100E .. 70W, Pacific centred
+MAP_LAT_SPAN = 40.0                       # 20S..20N, as on the site
 SEC_X0, SEC_X1 = 120.0625, 280.0625    # 120E .. 80W
 
 
@@ -119,22 +120,36 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
     lp = np.mod(lon, 360.0)
     cmap, norm, edges = wb.build(level_step=STEP, vmin=VMIN, vmax=VMAX)
 
+    # ---- layout, sized in inches so the panels sit exactly where they
+    # ---- are wanted and the map keeps its geographic aspect
+    W, H = 13.6, 9.0
+    LEFT, RIGHT = 0.062, 0.985
+    TOP, BOTTOM = 0.870, 0.112
+    w_in = (RIGHT - LEFT) * W
+    gap_map_in, gap_sec_in, cb_h_in = 0.26, 0.28, 0.22
+    map_h_in = w_in * (MAP_LAT_SPAN / 190.0)
+
     if with_map:
-        fig = plt.figure(figsize=(13.6, 9.9), dpi=200, facecolor="white")
-        gs = fig.add_gridspec(3, 1, height_ratios=[0.30, 0.62, 0.035],
-                              left=0.062, right=0.985, top=0.862, bottom=0.128,
-                              hspace=0.16)
-        axm = fig.add_subplot(gs[0])
-        ax = fig.add_subplot(gs[1])
-        cax = fig.add_subplot(gs[2])
+        HH = H
+        avail_in = (TOP - BOTTOM) * HH
+        sec_h_in = avail_in - map_h_in - cb_h_in - gap_map_in - gap_sec_in
+        fig = plt.figure(figsize=(W, HH), dpi=200, facecolor="white")
+        y = TOP * HH - map_h_in
+        axm = fig.add_axes([LEFT, y / HH, RIGHT - LEFT, map_h_in / HH])
+        y -= gap_map_in + sec_h_in
+        ax = fig.add_axes([LEFT, y / HH, RIGHT - LEFT, sec_h_in / HH])
+        y -= gap_sec_in + cb_h_in
+        cax = fig.add_axes([LEFT, y / HH, RIGHT - LEFT, cb_h_in / HH])
     else:
-        fig = plt.figure(figsize=(13.6, 7.9), dpi=200, facecolor="white")
-        gs = fig.add_gridspec(2, 1, height_ratios=[1, 0.055],
-                              left=0.062, right=0.985, top=0.855, bottom=0.135,
-                              hspace=0.12)
+        HH = 7.2
+        avail_in = (TOP - BOTTOM) * HH
+        sec_h_in = avail_in - cb_h_in - gap_sec_in
+        fig = plt.figure(figsize=(W, HH), dpi=200, facecolor="white")
+        y = TOP * HH - sec_h_in
         axm = None
-        ax = fig.add_subplot(gs[0])
-        cax = fig.add_subplot(gs[1])
+        ax = fig.add_axes([LEFT, y / HH, RIGHT - LEFT, sec_h_in / HH])
+        y -= gap_sec_in + cb_h_in
+        cax = fig.add_axes([LEFT, y / HH, RIGHT - LEFT, cb_h_in / HH])
 
     # ---- map inset -------------------------------------------------------
     if axm is not None:
@@ -158,10 +173,10 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
         axm.plot([SEC_X0, SEC_X1, SEC_X1, SEC_X0, SEC_X0],
                  [-5, -5, 5, 5, -5], color="#111827", lw=1.1, zorder=4)
         axm.set_xlim(MAP_X0, MAP_X1)
-        axm.set_ylim(-30.0625, 30.0625)
+        axm.set_ylim(-MAP_LAT_SPAN / 2 - 0.0625, MAP_LAT_SPAN / 2 + 0.0625)
         axm.set_autoscale_on(False)
-        axm.set_yticks([-30, 0, 30])
-        axm.set_yticklabels(["30$\degree$S", "0", "30$\degree$N"])
+        axm.set_yticks([-20, 0, 20])
+        axm.set_yticklabels(["20$\degree$S", "0", "20$\degree$N"])
         axm.set_xticks([120, 160, 200, 240, 280])
         axm.set_xticklabels(["120$\degree$E", "160$\degree$E", "160$\degree$W",
                               "120$\degree$W", "80$\degree$W"])
