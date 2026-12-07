@@ -78,6 +78,11 @@ To refresh by hand:
   returned the crossing in degrees Celsius instead of metres - a flat 20 m
   line along the top of every panel rather than the sloping climatological
   isotherm. `clim_iso.npz` is built from the real level depths.
+* **The map and the section do not share a longitude window.** The section
+  spans 120E-80W (1280 columns) but the surface map spans 100E-80W (1520
+  columns) and carries its own longitude axis, so the surface has to be
+  read over the wider window. Read over the section's window instead, the
+  map comes out shifted by 20 degrees with its western edge empty.
 * **The Hovmöller payload is day-major.** The page reads
   `codes[day * 37 + level]`, so the file carries one 37-level column per day:
   the zonal mean of the band section. It is rebuilt from the day files
