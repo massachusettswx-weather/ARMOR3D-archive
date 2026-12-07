@@ -117,3 +117,30 @@ Two things worth knowing if you touch this:
   cut it from an older commit and the ping pushes will do nothing.
 * **A run that finds no new day commits nothing**, so the six-hourly poll
   leaves the history clean.
+
+
+### Nothing here fails the build
+
+Every automatic workflow in this account is fail-proof by construction: the
+job carries `continue-on-error: true`, the step retries and then reports a
+warning, and the run still concludes green. A transient network error or a
+refused push therefore ends as a line in the log, never as a failed run and
+never as an email to the owner. The same construct covers the Forecast-charts
+ping and the chart pipeline's nudge step below.
+
+### The nudge step is what actually keeps it alive
+
+The ping workflow above is the backstop. The primary trigger is now a step
+inside the chart pipeline (`Forecast-charts/.github/workflows/update.yml`),
+which runs on a schedule GitHub has been firing for months. It is the FIRST
+step of that job, so it fires even when the chart pipeline breaks, and it
+pushes the same empty trigger commit with the same deploy key. Three
+independent paths now start this repo's update job:
+
+* this repo's own cron (12:23, 18:23 and 00:23 UTC),
+* the six-hourly `armor3d archive ping` in Forecast-charts,
+* the chart pipeline's own schedule.
+
+Each of them is idempotent: a run that finds no new day commits nothing, so
+the extra triggers leave the history clean.
+
