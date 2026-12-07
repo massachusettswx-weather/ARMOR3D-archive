@@ -92,3 +92,28 @@ To refresh by hand:
   `codes[day * 37 + level]`, so the file carries one 37-level column per day:
   the zonal mean of the band section. It is rebuilt from the day files
   themselves, so the update job needs no scratch state.
+### How the daily update is kept alive
+
+The update job itself lives in this repo (`ARMOR3D archive update`): it pulls
+any new ARMOR3D day, rewrites the manifest and commits into `docs/`, which is
+what Pages serves. It has three daily cron slots (12:23, 18:23 and 00:23
+UTC) and can also be started by hand from the Actions tab.
+
+GitHub registers a brand-new repository's cron only after a delay, and it has
+not registered this one, so there is a backstop: **`Forecast-charts`** carries
+a small `armor3d archive ping` workflow that runs every six hours. It pushes
+an empty commit to this repo's `update-trigger` branch over SSH, which starts
+the update job here. The ping only pushes; all the work happens in this repo.
+
+The ping authenticates with a **deploy key** scoped to this repo (the private
+half is the `ARMOR3D_DEPLOY_KEY` secret in Forecast-charts, the public half is
+a deploy key on ARMOR3D-archive) - not with a personal token. Delete the ping
+file from Forecast-charts if you would rather rely on the cron alone.
+
+Two things worth knowing if you touch this:
+
+* **A push only starts a workflow if the workflow file exists on the pushed
+  branch.** `update-trigger` therefore has to be kept in step with `main` -
+  cut it from an older commit and the ping pushes will do nothing.
+* **A run that finds no new day commits nothing**, so the six-hourly poll
+  leaves the history clean.
