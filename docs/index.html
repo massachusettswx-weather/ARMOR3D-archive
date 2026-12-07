@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARMOR3D Subsurface Temperature Anomaly - Equatorial Pacific</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="titles">
+    <h1>ARMOR3D Subsurface Temperature Anomaly</h1>
+    <p class="sub">Equatorial Pacific &middot; 5&deg;S-5&deg;N band mean &middot; 0-500 m</p>
+    <p class="desc" id="desc">loading&hellip;</p>
+  </div>
+  <div class="right">
+    <div class="region">120&deg;E - 80&deg;W</div>
+    <div class="src">Copernicus Marine Service<br>CLS ARMOR3D reanalysis</div>
+    <div class="stamp" id="stamp"></div>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="mapwrap">
+      <canvas id="map"></canvas>
+      <div class="maptitle">Surface temperature anomaly (0 m)</div>
+    </div>
+    <div class="secwrap">
+      <canvas id="sec"></canvas>
+      <div class="legend" id="legend">
+        <span><i class="k solid"></i>20&deg;C isotherm</span>
+        <span><i class="k dash"></i>20&deg;C isotherm (climatology)</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="hov">
+    <div class="hovhead">
+      <span>Equatorial Pacific band-mean temperature anomaly</span>
+      <span class="hovlegend">click the panel to pick a date</span>
+    </div>
+    <canvas id="hov"></canvas>
+  </section>
+
+  <section class="controls">
+    <button id="play" class="btn">&#9654; Play</button>
+    <button id="prev" class="btn">&#9664;</button>
+    <button id="next" class="btn">&#9654;</button>
+    <button id="latest" class="btn">Latest</button>
+    <input type="range" id="slider" min="0" max="0" value="0" step="1">
+    <div class="dates"><span id="d0"></span><span id="d1"></span></div>
+    <div class="updated" id="updated"></div>
+  </section>
+</main>
+
+<footer>
+  <div>Data: Copernicus Marine Service, ARMOR3D (CLS), MULTIOBS_GLO_PHY_TSUV_3D_MYNRT_015_012 (DOI 10.48670/moi-00052)</div>
+  <div>Colour table: NCEP/WeatherBell-style anomaly palette</div>
+  <div class="handle">@Massachusettswx</div>
+</footer>
+
+<div class="loading" id="loading">loading the archive&hellip;</div>
+
+<script src="app.js"></script>
+</body>
+</html>

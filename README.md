@@ -1,0 +1,64 @@
+# ARMOR3D subsurface temperature anomaly - equatorial Pacific
+
+A daily archive of the ARMOR3D reanalysis subsurface temperature anomaly over
+the equatorial Pacific, from **1 January 2025** to the present, updating itself
+from the Copernicus Marine NRT stream.
+
+* **Site**: [`docs/`](docs) - the published page (GitHub Pages).
+* **Product**: Copernicus Marine `MULTIOBS_GLO_PHY_TSUV_3D_MYNRT_015_012` (CLS ARMOR3D),
+  1/8 deg, 50 depth levels, NRT daily stream, read straight from the public
+  CloudFerro native store over HTTP range requests.
+* **Domain**: 120E-80W, 5S-5N band mean, 0-500 m.
+* **Baseline**: a 1993-2020 ARMOR3D monthly climatology, built from the
+  multi-year monthly stream (the product ships no climatology field).
+* **Colour table**: the NCEP/WeatherBell-family anomaly palette.
+
+## What the page shows
+
+1. The depth section for the selected day, with the 20 degC isotherm and the
+   climatological 20 degC isotherm.
+2. A depth-time Hovmöller of the band-mean anomaly - click it to pick a date.
+3. A date slider, play button and a "Latest" button.
+
+## The daily update
+
+`.github/workflows/update.yml` runs at 08:23 UTC every day. It lists the NRT
+daily store, pulls any day that is not in the archive yet, rewrites the day's
+record and commits it. GitHub Pages serves `docs/`, so the site updates
+itself with no further action.
+
+The ARMOR3D NRT stream runs about a week behind real time, so the newest day
+on the site is normally five to eight days old.
+
+To refresh by hand:
+
+    python update.py
+
+## Layout
+
+| path | what it is |
+|---|---|
+| `docs/` | the published site |
+| `armor.py` | HTTP range reader and HDF5 chunk reader for the native store |
+| `extract.py` | pulls a depth section or a surface window out of one file |
+| `keys.py` | lists the object keys of the daily and monthly stores |
+| `anom.py` | anomalies, band means, isotherm depths, land masks |
+| `prep_static.py` | builds the compact climatology the site and the update job need |
+| `build_site.py` | builds the day's records, the manifest and the Hovmöller |
+| `armor_daily.py` | one NRT day -> a site-ready record |
+| `update.py` | the daily update entry point |
+| `build_clim.py`, `finalize_clim.py` | the 1993-2020 climatology build |
+| `wbcolormap.py` | the anomaly colour table |
+| `plot_final.py` | the single-date figure (PNG and PDF) |
+
+## Two traps worth remembering
+
+* **NaN -> int16 -> 0.** The monthly parts are stored as `(T - 20) / 0.001`,
+  so a land cell (NaN) was cast to 0 and decoded as a fake 20.000 degC. A
+  column is land or below the sea floor exactly where the trailing levels are
+  0, so the deepest non-zero level marks the sea floor.
+* **The coastline changes the band mean.** The set of ocean latitudes inside
+  the 5S-5N band changes from year to year along the coasts, so differencing
+  the band means of the analysis and the climatology injects a step at every
+  coastline. The anomaly is therefore computed per cell and the band mean is
+  taken of the anomaly; the 20 degC isotherm is computed per cell too.
