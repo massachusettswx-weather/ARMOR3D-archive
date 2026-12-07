@@ -1,4 +1,4 @@
-data/
-bands/
+/data/
+/bands/
 *.log
 __pycache__/
