@@ -13,11 +13,12 @@ import extract
 import keys as keymod
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(ROOT, "site", "data")
+DATA = build_site.DATA          # follows ARMOR3D_SITE (the CI writes into docs/)
 RX = re.compile(r"([0-9]{8}T[0-9]{4}Z)")
 
 
 NRT_FAMILY = "cmems_obs-mob_glo_phy_nrt_0.125deg_P1D-m_"
+START = "20250101"             # the archive starts here
 
 
 def nrt_days():
@@ -31,13 +32,15 @@ def nrt_days():
     for prod in reversed(cands):
         idx = keymod.index(prod, [2024, 2025, 2026, 2027])
         out = []
-        for k, url in idx.items():
+        for k in idx:
             m = RX.search(os.path.basename(k))
             if not m:
                 continue
             stamp = m.group(1)
+            if stamp[:8] < START:
+                continue
             dt = datetime.datetime.strptime(stamp[:8], "%Y%m%d")
-            out.append((url, stamp, dt.timetuple().tm_yday))
+            out.append((k, stamp, dt.timetuple().tm_yday))
         if out:
             print("dataset version %s -> %d daily files" % (prod, len(out)))
             out.sort(key=lambda t: t[1])
@@ -51,6 +54,7 @@ def main():
     todo = [(u, s, d) for u, s, d in days if s[:8] not in have]
     print("archive has %d days, store offers %d, %d new"
           % (len(have), len(days), len(todo)))
+    failed = []
     if todo:
         t0 = time.time()
         with Pool(6) as pool:
@@ -58,9 +62,15 @@ def main():
                                                                 chunksize=1)):
                 if st == 1:
                     print("  + %s (%.0fs)" % (iso, time.time() - t0))
+                elif st == -2:
+                    failed.append(iso)
+                    print("  ! %s not readable yet, will retry" % iso)
     man = build_site.write_manifest()
     print("manifest: %d days, latest %s, updated %s"
           % (len(man["days"]), man["latest"], man["updated"]))
+    if failed:
+        print("WARNING: %d day(s) still missing: %s"
+              % (len(failed), ", ".join(failed)))
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ import build_site
 import extract
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(ROOT, "site", "data")
+DATA = build_site.DATA          # follows ARMOR3D_SITE
 RX = re.compile(r"([0-9]{8}T[0-9]{4}Z)")
 LAT_MAP = (498, 818)
 LON_MAP = [(2240, 2880), (0, 880)]

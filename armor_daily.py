@@ -103,6 +103,16 @@ def pull(url):
                 v[m] = np.nan
                 sec[z0:z1, :, xoff:xoff + w0] = v
             xoff += w0
+        # the map window is wider than the section window and has its own
+        # longitude axis, so the surface is read over LON_MAP separately
+        xoff = 0
+        for cx0, cx1 in LON_MAP:
+            blk = ds[0, 0:1, LAT_MAP[0]:LAT_MAP[1], cx0:cx1]
+            m = blk == extract.FILL
+            v = blk.astype(np.float32) * 0.001 + 20.0
+            v[m] = np.nan
+            smap[:, xoff:xoff + (cx1 - cx0)] = v[0]
+            xoff += cx1 - cx0
         return sec, smap, depth[:NLEV], lat, lon
     finally:
         try:

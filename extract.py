@@ -58,6 +58,8 @@ def window(url, varname="to", level=0, lat0=None, lat1=None, lon0=0, lon1=2880):
 
 
 def key_url(key):
+    if key.startswith("http"):
+        return key
     return BUCKET + key
 
 

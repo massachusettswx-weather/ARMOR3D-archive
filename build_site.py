@@ -60,7 +60,12 @@ def job(args):
     path = os.path.join(DATA, "day_" + iso + ".bin.gz")
     if os.path.exists(path):
         return iso, -1
-    rec = armor_daily.build_record(extract.key_url(key), doy)
+    try:
+        rec = armor_daily.build_record(extract.key_url(key), doy)
+    except Exception as exc:
+        # a listed object can still be unavailable for a while; leave the day
+        # out and let the next run pick it up
+        return iso, -2
     armor_daily.write_day(iso, rec)
     return iso, 1
 
