@@ -120,18 +120,32 @@ def write_manifest():
                         + armor_daily.AMIN, np.nan)
         maxs = "%+.1f °C" % np.nanmax(vals)
         mins = "%+.1f °C" % np.nanmin(vals)
+
+    path = os.path.join(DATA, "manifest.json")
+    old = {}
+    if os.path.exists(path):
+        try:
+            old = json.load(open(path))
+        except Exception:
+            old = {}
+    # a run that finds no new day is not an update: keep the old timestamp and
+    # leave the file byte-identical, so the update job commits nothing
+    stamp = datetime.datetime.utcnow().strftime("%d %b %Y %H:%M UTC")
+    updated = stamp if old.get("days") != days else old.get("updated", stamp)
     manifest = {
         "days": days,
         "latest": latest,
-        "updated": datetime.datetime.utcnow().strftime("%d %b %Y %H:%M UTC"),
+        "updated": updated,
         "baseline": "1993-2020 ARMOR3D monthly climatology",
         "latest_max": maxs,
         "latest_min": mins,
         "source": ("Copernicus Marine Service, ARMOR3D (CLS), "
                    "MULTIOBS_GLO_PHY_TSUV_3D_MYNRT_015_012 (DOI 10.48670/moi-00052)"),
     }
-    with open(os.path.join(DATA, "manifest.json"), "w") as fh:
-        json.dump(manifest, fh, indent=1)
+    text = json.dumps(manifest, indent=1)
+    if not old or text != json.dumps(old, indent=1):
+        with open(path, "w") as fh:
+            fh.write(text)
     return manifest
 
 

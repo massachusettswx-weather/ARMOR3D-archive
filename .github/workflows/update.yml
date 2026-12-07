@@ -2,10 +2,10 @@ name: ARMOR3D archive update
 
 on:
   schedule:
-    # the NRT daily for date D is posted around 09:30 UTC on D+6, so run
-    # well after it, with a second pass later in the day for late postings.
-    - cron: "23 12 * * *"
-    - cron: "23 20 * * *"
+    # Poll rather than run once: GitHub's cron can be delayed or skipped, and
+    # the job is idempotent - a run with no new day rewrites nothing and
+    # commits nothing.  The NRT daily for date D lands around 09:30 UTC on D+6.
+    - cron: "*/7 * * * *"
   workflow_dispatch:
 
 permissions:
