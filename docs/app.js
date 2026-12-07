@@ -332,7 +332,16 @@ function drawLand(ctx, w, h) {
 function drawHov() {
   const cv = document.getElementById("hov");
   const cssW = cv.clientWidth;
-  cv.style.height = Math.round(cssW * 0.20) + 44 + "px";
+  /* grow into whatever is left of the window, so the page does not end in
+     a band of empty background */
+  const base = Math.round(cssW * 0.20) + 44;
+  /* grow into whatever is left of the window, so the page does not end in
+     a band of empty background.  Measure from the canvas' own top, not from
+     its current height: before the first draw the canvas still carries its
+     intrinsic 2:1 ratio and is far taller than it will be. */
+  const r = cv.getBoundingClientRect();
+  const spare = window.innerHeight - (r.top + base) - 104;
+  cv.style.height = base + Math.max(0, Math.min(spare, 280)) + "px";
   const { ctx, w, h } = fitCanvas(cv);
   ctx.clearRect(0, 0, w, h);
   const L = 52, R = 10, T = 8, B = 30;
