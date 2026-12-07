@@ -239,7 +239,7 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
              fontsize=8.5, color=C_MUTED, va="center")
     fig.text(0.985, 0.048, "@Massachusettswx", fontsize=10, fontweight="bold",
              color="#111827", ha="right", va="center")
-    fig.text(0.062, 0.024, "Colour table: NCEP/WeatherBell-style anomaly palette",
+    fig.text(0.062, 0.024, "Colour table: NCEP 500 mb geopotential height anomaly palette",
              fontsize=8.5, color=C_MUTED, va="center")
 
     os.makedirs(OUT, exist_ok=True)

@@ -1,31 +1,28 @@
 /* ARMOR3D subsurface temperature anomaly - equatorial Pacific */
 "use strict";
 
-const ANCHORS = [
-  [-6.00, [0.941, 0.643, 0.949]],
-  [-5.00, [0.788, 0.416, 0.847]],
-  [-4.25, [0.604, 0.361, 0.824]],
-  [-3.50, [0.251, 0.247, 0.659]],
-  [-2.75, [0.114, 0.388, 0.788]],
-  [-2.00, [0.227, 0.545, 0.867]],
-  [-1.25, [0.455, 0.694, 0.890]],
-  [-0.60, [0.714, 0.835, 0.937]],
-  [ 0.00, [0.949, 0.957, 0.961]],
-  [ 0.60, [0.984, 0.973, 0.788]],
-  [ 1.25, [0.992, 0.914, 0.541]],
-  [ 2.00, [0.976, 0.851, 0.361]],
-  [ 2.75, [0.965, 0.714, 0.204]],
-  [ 3.50, [0.933, 0.549, 0.110]],
-  [ 4.25, [0.851, 0.412, 0.063]],
-  [ 5.00, [0.698, 0.451, 0.129]],
-  [ 5.75, [0.780, 0.608, 0.353]],
-  [ 6.50, [0.937, 0.541, 0.365]],
-  [ 7.25, [0.878, 0.290, 0.173]],
-  [ 8.00, [0.710, 0.106, 0.098]],
-  [ 9.00, [0.490, 0.051, 0.055]],
-  [10.00, [0.231, 0.031, 0.031]],
-  [11.00, [0.078, 0.078, 0.078]]
+/* NCEP 500 mb geopotential height anomaly palette - the WeatherBell table.
+   Discrete 17 bands, cold extreme -> warm extreme; the white band is zero. */
+const BAND_COLORS = [
+  [0.078, 0.392, 0.824],   // deep blue
+  [0.157, 0.510, 0.941],   // strong blue
+  [0.235, 0.588, 0.961],   // blue
+  [0.314, 0.647, 0.961],   // blue
+  [0.471, 0.725, 0.980],   // light blue
+  [0.588, 0.824, 0.980],   // light blue
+  [0.706, 0.941, 0.980],   // pale cyan
+  [0.882, 1.000, 1.000],   // very pale cyan
+  [1.000, 1.000, 1.000],   // white (zero)
+  [1.000, 0.980, 0.667],   // pale yellow
+  [1.000, 0.910, 0.471],   // light yellow
+  [1.000, 0.753, 0.235],   // yellow-orange
+  [1.000, 0.627, 0.000],   // amber
+  [1.000, 0.376, 0.000],   // orange
+  [1.000, 0.196, 0.000],   // red-orange
+  [0.882, 0.078, 0.000],   // red
+  [0.647, 0.000, 0.000]    // dark red (warm extreme)
 ];
+const NCOLD = 8;
 const AMIN = -8.0, AMAX = 12.0;
 const DEPTH_MAX = 500;
 
@@ -49,27 +46,25 @@ const state = {
   loading: true
 };
 
+function bandEdges(vmin, vmax) {
+  const h = 0.5 * Math.min(Math.abs(vmin), vmax) / NCOLD;
+  const e = [];
+  for (let i = 0; i <= NCOLD; i++) e.push(vmin + (-h - vmin) * i / NCOLD);
+  for (let i = 0; i <= NCOLD; i++) e.push(h + (vmax - h) * i / NCOLD);
+  return e;
+}
+
 function buildLUT() {
   const lut = new Uint8Array(256 * 3);
-  const pos = ANCHORS.map(a => a[0]);
-  const cols = ANCHORS.map(a => a[1]);
+  const edges = bandEdges(AMIN, AMAX);
   for (let i = 0; i < 256; i++) {
     const v = AMIN + (i / 255) * (AMAX - AMIN);
-    let r, g, b;
-    if (v <= pos[0]) { r = cols[0][0]; g = cols[0][1]; b = cols[0][2]; }
-    else if (v >= pos[pos.length - 1]) {
-      const c = cols[cols.length - 1]; r = c[0]; g = c[1]; b = c[2];
-    } else {
-      let k = 0;
-      while (k < pos.length - 2 && v > pos[k + 1]) k++;
-      const f = (v - pos[k]) / (pos[k + 1] - pos[k]);
-      r = cols[k][0] * (1 - f) + cols[k + 1][0] * f;
-      g = cols[k][1] * (1 - f) + cols[k + 1][1] * f;
-      b = cols[k][2] * (1 - f) + cols[k + 1][2] * f;
-    }
-    lut[i * 3] = Math.round(r * 255);
-    lut[i * 3 + 1] = Math.round(g * 255);
-    lut[i * 3 + 2] = Math.round(b * 255);
+    let k = 0;
+    while (k < edges.length - 2 && v > edges[k + 1]) k++;
+    const c = BAND_COLORS[k];
+    lut[i * 3] = Math.round(c[0] * 255);
+    lut[i * 3 + 1] = Math.round(c[1] * 255);
+    lut[i * 3 + 2] = Math.round(c[2] * 255);
   }
   return lut;
 }
@@ -266,7 +261,7 @@ function drawSection(data) {
   ctx.strokeRect(L + 0.5, cbY + 0.5, pw - 1, cbH - 1);
   ctx.fillStyle = C_TEXT; ctx.font = "11px Helvetica, Arial, sans-serif";
   ctx.textBaseline = "top"; ctx.textAlign = "center";
-  for (let v = -6; v <= 12; v++) {
+  for (let v = -8; v <= 12; v++) {
     const x = L + (v - AMIN) / (AMAX - AMIN) * pw;
     ctx.fillText(String(v), x, cbY + cbH + 3);
   }

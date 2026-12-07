@@ -11,7 +11,12 @@ from the Copernicus Marine NRT stream.
 * **Domain**: 120E-80W, 5S-5N band mean, 0-500 m.
 * **Baseline**: a 1993-2020 ARMOR3D monthly climatology, built from the
   multi-year monthly stream (the product ships no climatology field).
-* **Colour table**: the NCEP/WeatherBell-family anomaly palette.
+* **Colour table**: the NCEP 500 mb geopotential height anomaly palette - the
+  table WeatherBell uses on its 500 mb height anomaly panels. Discrete 17 bands:
+  deep blue, blue, light blue, pale cyan, white on zero, pale yellow, yellow,
+  amber, orange, red, dark red. The band colours were sampled pixel by pixel
+  from the CPC's own "500 hPa Mean Height (contour) and Anomalies (shaded, m)"
+  graphic, so they are exact.
 
 ## What the page shows
 
