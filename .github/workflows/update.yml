@@ -1,13 +1,22 @@
 name: ARMOR3D archive update
 
+# Three schedules:
+#  * 12:23 UTC - the NRT daily for date D is posted around 09:30 UTC on D+6,
+#                 so this runs well after it.
+#  * 18:23 and 00:23 UTC - catch-ups for late postings and for a day that was
+#                 missed.
+# A run that finds no new day rewrites nothing and commits nothing.
+#
+# The push trigger is only for the update-trigger branch, which a backstop
+# ping pushes to; a commit to main (which this job makes) never re-triggers
+# it.
 on:
   schedule:
-    # The NRT daily for date D is posted around 09:30 UTC on D+6, so the
-    # first pass runs well after it; the later two are catch-ups for late
-    # postings.  A run with no new day rewrites nothing and commits nothing.
     - cron: "23 12 * * *"
     - cron: "23 18 * * *"
     - cron: "23 0 * * *"
+  push:
+    branches: [update-trigger]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +34,8 @@ jobs:
       ARMOR3D_SITE: ${{ github.workspace }}/docs
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
