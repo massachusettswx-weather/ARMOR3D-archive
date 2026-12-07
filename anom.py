@@ -9,6 +9,11 @@ PARTS = os.path.join(ROOT, "data", "clim_parts")
 STAMP_RE = re.compile(r"([0-9]{8}T[0-9]{4}Z)")
 
 DAYS_IN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+# the product's 50 levels; the site and the figure use the first 37 (0-1100 m)
+DEPTHS = np.array([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90,
+                    100, 125, 150, 175, 200, 225, 250, 275, 300, 350, 400, 450, 500,
+                    550, 600, 700, 800, 900, 1000, 1100], dtype=np.float32)
 MONTH_MID = []
 _d = 0
 for _nd in DAYS_IN:

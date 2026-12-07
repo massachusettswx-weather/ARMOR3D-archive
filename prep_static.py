@@ -35,7 +35,7 @@ def main():
     # monthly climatological 20 degC isotherm depth (band mean of the cells)
     iso = np.full((12, clim.shape[3]), np.nan, dtype=np.float32)
     for m in range(12):
-        z20 = anom.isotherm_depth_cells(clim[m], clim[m], 20.0)
+        z20 = anom.isotherm_depth_cells(anom.DEPTHS, clim[m], 20.0)
         iso[m] = anom.band_mean_masked(z20, ~np.isnan(z20), w)
     np.savez_compressed(os.path.join(DATA, "clim_iso.npz"), iso=iso)
 

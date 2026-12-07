@@ -17,20 +17,32 @@ DATA = os.path.join(ROOT, "site", "data")
 RX = re.compile(r"([0-9]{8}T[0-9]{4}Z)")
 
 
+NRT_FAMILY = "cmems_obs-mob_glo_phy_nrt_0.125deg_P1D-m_"
+
+
 def nrt_days():
-    """Every NRT daily file the store currently holds."""
-    idx = keymod.index(extract.armor.NRT_D if hasattr(extract, "armor") else
-                       __import__("armor").NRT_D, [2024, 2025, 2026, 2027])
-    out = []
-    for k, url in idx.items():
-        m = RX.search(os.path.basename(k))
-        if not m:
-            continue
-        stamp = m.group(1)
-        dt = datetime.datetime.strptime(stamp[:8], "%Y%m%d")
-        out.append((url, stamp, dt.timetuple().tm_yday))
-    out.sort(key=lambda t: t[1])
-    return out
+    """Every NRT daily file the store currently holds.
+
+    Walks the published dataset versions newest-first and takes the first one
+    that actually carries daily files, so a version bump cannot stall the feed."""
+    cands = keymod.versions(NRT_FAMILY)
+    if not cands:
+        raise IOError("no ARMOR3D NRT dataset directory found")
+    for prod in reversed(cands):
+        idx = keymod.index(prod, [2024, 2025, 2026, 2027])
+        out = []
+        for k, url in idx.items():
+            m = RX.search(os.path.basename(k))
+            if not m:
+                continue
+            stamp = m.group(1)
+            dt = datetime.datetime.strptime(stamp[:8], "%Y%m%d")
+            out.append((url, stamp, dt.timetuple().tm_yday))
+        if out:
+            print("dataset version %s -> %d daily files" % (prod, len(out)))
+            out.sort(key=lambda t: t[1])
+            return out
+    raise IOError("no daily files in any ARMOR3D NRT dataset version")
 
 
 def main():

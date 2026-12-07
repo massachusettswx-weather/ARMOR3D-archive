@@ -372,8 +372,10 @@ function drawHov() {
   for (let i = 0; i <= nTicks; i++) {
     const d = Math.round(i * (nDays - 1) / nTicks);
     const x = L + (d + 0.5) / nDays * pw;
+    ctx.textAlign = i === 0 ? "left" : (i === nTicks ? "right" : "center");
     ctx.fillText(fmtDate(state.manifest.days[d]), x, T + ph + 6);
   }
+  ctx.textAlign = "center";
   ctx.fillText("Time", L + pw / 2, T + ph + 20);
 }
 

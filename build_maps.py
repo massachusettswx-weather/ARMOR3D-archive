@@ -58,8 +58,10 @@ def job(args):
     mrows = np.nanmean((surf - s_clim).reshape(80, 4, 380, 4), axis=(1, 3))
     rec = build_site.load_day(iso)
     rec["map"] = armor_daily.quantise(mrows)
-    with gzip.open(path, "wb", compresslevel=6) as fh:
-        fh.write(build_site.pack_day(rec))
+    tmp = path + ".tmp"
+    with gzip.open(tmp, "wb", compresslevel=6) as fh:
+        fh.write(armor_daily.pack_day(rec))
+    os.replace(tmp, path)
     return iso, 1
 
 

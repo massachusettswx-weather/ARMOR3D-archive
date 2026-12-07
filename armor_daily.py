@@ -156,6 +156,8 @@ def pack_day(rec):
 def write_day(iso, rec):
     import gzip
     path = os.path.join(DATA, "day_" + iso + ".bin.gz")
-    with gzip.open(path, "wb", compresslevel=6) as fh:
+    tmp = path + ".tmp"
+    with gzip.open(tmp, "wb", compresslevel=6) as fh:
         fh.write(pack_day(rec))
+    os.replace(tmp, path)
     return path

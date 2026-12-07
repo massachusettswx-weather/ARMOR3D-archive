@@ -15,17 +15,25 @@ from the Copernicus Marine NRT stream.
 
 ## What the page shows
 
-1. The depth section for the selected day, with the 20 degC isotherm and the
+1. A surface-anomaly map of the Pacific, with the coastlines, for the
+   selected day.
+2. The depth section for the selected day, with the 20 degC isotherm and the
    climatological 20 degC isotherm.
-2. A depth-time Hovmöller of the band-mean anomaly - click it to pick a date.
-3. A date slider, play button and a "Latest" button.
+3. A depth-time Hovmöller of the band-mean anomaly - click it to pick a date.
+4. A date slider, play button and a "Latest" button.
 
 ## The daily update
 
-`.github/workflows/update.yml` runs at 08:23 UTC every day. It lists the NRT
-daily store, pulls any day that is not in the archive yet, rewrites the day's
-record and commits it. GitHub Pages serves `docs/`, so the site updates
-itself with no further action.
+`.github/workflows/update.yml` runs at 12:23 and 20:23 UTC every day. The NRT
+daily for a given date is posted around 09:30 UTC, six days later, so both runs
+are safely after it; the second one catches late postings. The job lists the
+NRT store, pulls any day that is not in the archive yet, rewrites the day's
+record and commits it. GitHub Pages serves `docs/`, so the site updates itself
+with no further action.
+
+The published dataset directory carries a date stamp that Copernicus changes
+when it republishes, so the job discovers the current version of the dataset
+instead of hard-coding it.
 
 The ARMOR3D NRT stream runs about a week behind real time, so the newest day
 on the site is normally five to eight days old.
@@ -46,12 +54,14 @@ To refresh by hand:
 | `prep_static.py` | builds the compact climatology the site and the update job need |
 | `build_site.py` | builds the day's records, the manifest and the Hovmöller |
 | `armor_daily.py` | one NRT day -> a site-ready record |
+| `build_maps.py` | rebuilds the surface map of the stored day records |
+| `fix_isoc.py` | refreshes the climatological isotherm in the stored records |
 | `update.py` | the daily update entry point |
 | `build_clim.py`, `finalize_clim.py` | the 1993-2020 climatology build |
 | `wbcolormap.py` | the anomaly colour table |
 | `plot_final.py` | the single-date figure (PNG and PDF) |
 
-## Two traps worth remembering
+## Traps worth remembering
 
 * **NaN -> int16 -> 0.** The monthly parts are stored as `(T - 20) / 0.001`,
   so a land cell (NaN) was cast to 0 and decoded as a fake 20.000 degC. A
@@ -62,3 +72,13 @@ To refresh by hand:
   the band means of the analysis and the climatology injects a step at every
   coastline. The anomaly is therefore computed per cell and the band mean is
   taken of the anomaly; the 20 degC isotherm is computed per cell too.
+* **The climatological isotherm needs the depth array.**
+  `anom.isotherm_depth_cells(z, field, value)` interpolates the crossing depth
+  between levels `z` and `z+1`. Handing it the climatology in the `z` slot
+  returned the crossing in degrees Celsius instead of metres - a flat 20 m
+  line along the top of every panel rather than the sloping climatological
+  isotherm. `clim_iso.npz` is built from the real level depths.
+* **The Hovmöller payload is day-major.** The page reads
+  `codes[day * 37 + level]`, so the file carries one 37-level column per day:
+  the zonal mean of the band section. It is rebuilt from the day files
+  themselves, so the update job needs no scratch state.

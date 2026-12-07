@@ -44,10 +44,8 @@ def write_static():
     map_lons = (100.0625 + 0.5 * np.arange(380)).astype(np.float32)
     out = bytearray()
     out += np.array([nlev, nlon, len(map_lats), len(map_lons)], dtype="<u4").tobytes()
-    depth = np.array([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90,
-                      100, 125, 150, 175, 200, 225, 250, 275, 300, 350, 400, 450, 500,
-                      550, 600, 700, 800, 900, 1000, 1100], dtype=np.float32)
-    out += depth.tobytes()
+    import anom
+    out += anom.DEPTHS.tobytes()
     out += lons.tobytes()
     out += map_lats.tobytes()
     out += map_lons.tobytes()
@@ -64,11 +62,6 @@ def job(args):
         return iso, -1
     rec = armor_daily.build_record(extract.key_url(key), doy)
     armor_daily.write_day(iso, rec)
-    # keep the band profile for the Hovmöller (not published)
-    band = rec["band"].astype(np.uint8)
-    os.makedirs(os.path.join(ROOT, "data", "bands"), exist_ok=True)
-    with open(os.path.join(ROOT, "data", "bands", "band_" + iso + ".bin"), "wb") as fh:
-        fh.write(band.tobytes())
     return iso, 1
 
 
@@ -86,35 +79,40 @@ def all_days():
     return out
 
 
+def zonal_codes(sec):
+    """Zonal mean of a band section -> one quantised code per depth."""
+    s = sec.astype(np.float32)
+    ok = s != 255
+    vals = np.where(ok, s, 0.0) / 254.0 * (armor_daily.AMAX - armor_daily.AMIN) + armor_daily.AMIN
+    n = ok.sum(axis=1).astype(np.float32)
+    mean = np.where(n > 0, vals.sum(axis=1) / np.maximum(n, 1.0), np.nan)
+    return armor_daily.quantise(mean)
+
+
+def hov_codes(days):
+    """Day-major codes for the depth-time panel.  Rebuilt from the day files
+    themselves, so it works on a bare checkout with no scratch state."""
+    rows = [zonal_codes(load_day(iso)["sec"]) for iso in days]
+    if not rows:
+        return np.zeros(0, dtype=np.uint8)
+    return np.concatenate(rows).astype(np.uint8)
+
+
 def write_manifest():
     days = sorted(f[4:12] for f in os.listdir(DATA)
                   if f.startswith("day_") and f.endswith(".bin.gz"))
-    bands = {}
-    banddir = os.path.join(ROOT, "data", "bands")
-    for iso in days:
-        p = os.path.join(banddir, "band_" + iso + ".bin")
-        if os.path.exists(p):
-            bands[iso] = np.fromfile(p, dtype=np.uint8)
-    nlev = 37
-    for iso in days:
-        if iso in bands:
-            nlev = bands[iso].size
-            break
-    hov = np.zeros((len(days), nlev), dtype=np.uint8)
-    hov[:] = 255
-    for i, iso in enumerate(days):
-        if iso in bands:
-            hov[i] = bands[iso]
+    codes = hov_codes(days)
     with open(os.path.join(DATA, "hovmol.bin"), "wb") as fh:
         fh.write(np.array(len(days), dtype="<u4").tobytes())
-        fh.write(hov.tobytes())
+        fh.write(codes.tobytes())
 
     latest = days[-1] if days else None
     maxs = mins = ""
     if latest:
-        rec = load_day(latest)
-        vals = (rec["sec"].astype(np.float32) / 254.0 * (armor_daily.AMAX - armor_daily.AMIN)
-                + armor_daily.AMIN)
+        sec = load_day(latest)["sec"]
+        vals = np.where(sec != 255,
+                        sec.astype(np.float32) / 254.0 * (armor_daily.AMAX - armor_daily.AMIN)
+                        + armor_daily.AMIN, np.nan)
         maxs = "%+.1f °C" % np.nanmax(vals)
         mins = "%+.1f °C" % np.nanmin(vals)
     manifest = {
@@ -139,13 +137,13 @@ def load_day(iso):
     dv = np.frombuffer(buf, dtype="<u4", count=4)
     nlev, nlon, nrow, ncol = [int(v) for v in dv]
     p = 16
-    sec = np.frombuffer(buf, dtype=np.uint8, count=nlev * nlon, offset=p)
+    sec = np.frombuffer(buf, dtype=np.uint8, count=nlev * nlon, offset=p).reshape(nlev, nlon)
     p += nlev * nlon
     iso1 = np.frombuffer(buf, dtype=np.uint8, count=nlon, offset=p)
     p += nlon
     iso2 = np.frombuffer(buf, dtype=np.uint8, count=nlon, offset=p)
     p += nlon
-    mp = np.frombuffer(buf, dtype=np.uint8, count=nrow * ncol, offset=p)
+    mp = np.frombuffer(buf, dtype=np.uint8, count=nrow * ncol, offset=p).reshape(nrow, ncol)
     return {"sec": sec, "iso": iso1, "isoc": iso2, "map": mp}
 
 
