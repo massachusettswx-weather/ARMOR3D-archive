@@ -713,7 +713,12 @@ async function buildGif(opts, onProgress) {
   for (let k = 0; k < count; k++) {
     if (opts.signal && opts.signal.cancelled) return null;
     const i = start + k;
+    const had = state.cache.has(days[i]);
     const rec = await loadDay(i);
+    /* the day is only needed for this frame: the page's cache would
+       otherwise hold a whole archive of them (a 700 frame animation is
+       hundreds of megabytes of records) */
+    if (!had && i !== state.day) state.cache.delete(days[i]);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, S.w, S.h);
