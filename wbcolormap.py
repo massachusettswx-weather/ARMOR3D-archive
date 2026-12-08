@@ -88,3 +88,24 @@ def continuous(level_step=0.25, vmin=-6.0, vmax=12.0):
     cols = [_hex(x) for x in BAND_COLORS]
     return LinearSegmentedColormap.from_list(
         "wb500_anomaly_c", list(zip(c, cols)), vmin=vmin, vmax=vmax)
+
+
+def smooth_ramp(vmin=-8.0, vmax=15.0):
+    """The same 17 colours as a CONTINUOUS ramp.
+
+    The hard bands are what the CPC table looks like, but on a field where
+    neighbouring cells differ by a tenth of a degree they read as flat blocks
+    with square-edged patches between them - the field looks coarse even
+    though the data is not.  Interpolating the same colours between the same
+    nodes keeps the palette (the deep blue at the cold end, the white on zero,
+    the dark red at the warm end) and lets the field read as a graded field.
+    """
+    from matplotlib.colors import LinearSegmentedColormap
+    cold = np.linspace(vmin, 0.0, NCOLD + 1)
+    warm = np.linspace(0.0, vmax, NCOLD)[1:]
+    pos = np.concatenate([cold, warm])
+    pos = (pos - vmin) / (vmax - vmin)   # from_list wants 0..1
+    cols = [_hex(BAND_COLORS[i]) for i in range(NCOLD + 1)]
+    cols += [_hex(BAND_COLORS[NCOLD + i]) for i in range(1, NCOLD + 1)]
+    # the norm carries the range; the colormap itself is only the hues
+    return LinearSegmentedColormap.from_list("wb500_smooth", list(zip(pos, cols)), N=256)

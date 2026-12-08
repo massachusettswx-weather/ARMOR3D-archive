@@ -53,17 +53,49 @@ function bandEdges(vmin, vmax) {
   return e;
 }
 
+/* The colour ramp.
+   SMOOTH_PALETTE = true  - the 17 NCEP colours interpolated into a continuous
+                            ramp, so the field reads as a graded field instead of
+                            flat blocks; the white still sits on zero.
+   SMOOTH_PALETTE = false - the hard 17 bands of the CPC table, which is what
+                            WeatherBell draws.
+   The colours are the same in both: the table sampled pixel by pixel from the
+   CPC 500 mb geopotential height anomaly graphic. */
+const SMOOTH_PALETTE = true;
+
+function rampNodes() {
+  const nodes = [];
+  for (let i = 0; i <= NCOLD; i++)
+    nodes.push({ t: AMIN + (0 - AMIN) * i / NCOLD, c: BAND_COLORS[i] });
+  for (let i = 1; i <= NCOLD; i++)
+    nodes.push({ t: (AMAX - 0) * i / NCOLD, c: BAND_COLORS[NCOLD + i] });
+  return nodes;
+}
+
 function buildLUT() {
   const lut = new Uint8Array(256 * 3);
-  const edges = bandEdges(AMIN, AMAX);
+  if (!SMOOTH_PALETTE) {
+    const edges = bandEdges(AMIN, AMAX);
+    for (let i = 0; i < 256; i++) {
+      const v = AMIN + (i / 255) * (AMAX - AMIN);
+      let k = 0;
+      while (k < edges.length - 2 && v > edges[k + 1]) k++;
+      const c = BAND_COLORS[k];
+      lut[i * 3] = Math.round(c[0] * 255);
+      lut[i * 3 + 1] = Math.round(c[1] * 255);
+      lut[i * 3 + 2] = Math.round(c[2] * 255);
+    }
+    return lut;
+  }
+  const nodes = rampNodes();
   for (let i = 0; i < 256; i++) {
     const v = AMIN + (i / 255) * (AMAX - AMIN);
     let k = 0;
-    while (k < edges.length - 2 && v > edges[k + 1]) k++;
-    const c = BAND_COLORS[k];
-    lut[i * 3] = Math.round(c[0] * 255);
-    lut[i * 3 + 1] = Math.round(c[1] * 255);
-    lut[i * 3 + 2] = Math.round(c[2] * 255);
+    while (k < nodes.length - 2 && v > nodes[k + 1].t) k++;
+    const a = nodes[k], b = nodes[k + 1];
+    const f = Math.max(0, Math.min(1, (v - a.t) / (b.t - a.t)));
+    for (let j = 0; j < 3; j++)
+      lut[i * 3 + j] = Math.round((a.c[j] + (b.c[j] - a.c[j]) * f) * 255);
   }
   return lut;
 }

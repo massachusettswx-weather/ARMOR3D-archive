@@ -118,7 +118,9 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
     iso20c = smooth_lon(anom.band_mean_masked(z20c, ~np.isnan(z20c), w), k=7)
 
     lp = np.mod(lon, 360.0)
-    cmap, norm, edges = wb.build(level_step=STEP, vmin=VMIN, vmax=VMAX)
+    cmap = wb.smooth_ramp(VMIN, VMAX)
+    norm = matplotlib.colors.Normalize(vmin=VMIN, vmax=VMAX)
+    edges = None
 
     # ---- layout, sized in inches so the panels sit exactly where they
     # ---- are wanted and the map keeps its geographic aspect
@@ -208,7 +210,6 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
         s.set_linewidth(0.9)
 
     cb = fig.colorbar(pc, cax=cax, orientation="horizontal", extend="both",
-                      boundaries=edges, spacing="uniform",
                       ticks=np.arange(-8, 15.1, 1))
     cb.outline.set_linewidth(0.8)
     cb.outline.set_edgecolor("#374151")
