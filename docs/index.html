@@ -43,13 +43,50 @@
     <input type="range" id="slider" min="0" max="0" value="0" step="1">
     <div class="dates"><span id="d0"></span><span id="d1"></span></div>
     <div class="updated" id="updated"></div>
+    <label class="pick">Colour map
+      <select id="palette">
+        <option value="ref">Reference ramp</option>
+        <option value="ncep">NCEP 500 mb (smooth)</option>
+        <option value="bands">NCEP 500 mb (hard bands)</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="gifpanel">
+    <div class="gifhead">
+      <span class="giftitle">Make a GIF</span>
+      <span class="gifhint">Surface map and section, animated over the days up to the selected one.</span>
+    </div>
+    <div class="gifrow">
+      <label class="pick">Frames
+        <input type="number" id="gifFrames" min="2" max="120" step="1" value="24">
+      </label>
+      <label class="pick wide">Speed
+        <input type="range" id="gifSpeed" min="50" max="2000" step="10" value="300">
+        <span class="readout" id="gifSpeedOut">300 ms / frame</span>
+      </label>
+      <label class="pick">Size
+        <select id="gifSize">
+          <option value="480">480 px</option>
+          <option value="640" selected>640 px</option>
+          <option value="800">800 px</option>
+          <option value="1000">1000 px</option>
+        </select>
+      </label>
+      <button id="gifMake" class="btn primary">Render GIF</button>
+    </div>
+    <div class="gifstatus" id="gifStatus"></div>
+    <div class="gifout">
+      <img id="gifPreview" alt="preview of the animation">
+      <a id="gifDownload" class="btn" download="armor3d.gif">Download GIF</a>
+    </div>
   </section>
 </main>
 
 <footer>
   <div class="col">
     <div>Data: Copernicus Marine Service, ARMOR3D (CLS), MULTIOBS_GLO_PHY_TSUV_3D_MYNRT_015_012 (DOI 10.48670/moi-00052)</div>
-    <div>Colour table: NCEP 500 mb geopotential height anomaly palette</div>
+    <div id="colortable">Colour table: reference ramp (sampled from a published equatorial Pacific graphic)</div>
     <div class="links">
       <span>Site: <a href="https://massachusettswx-weather.github.io/ARMOR3D-archive/">massachusettswx-weather.github.io/ARMOR3D-archive</a></span>
       <span>Archive: <a href="https://github.com/massachusettswx-weather/ARMOR3D-archive">github.com/massachusettswx-weather/ARMOR3D-archive</a></span>
@@ -60,6 +97,7 @@
 
 <div class="loading" id="loading">loading the archive&hellip;</div>
 
+<script src="gif.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -42,7 +42,9 @@ const state = {
   playing: false,
   timer: null,
   land: null,
-  loading: true
+  loading: true,
+  palette: "ref",
+  refTable: null
 };
 
 function bandEdges(vmin, vmax) {
@@ -61,7 +63,21 @@ function bandEdges(vmin, vmax) {
                             WeatherBell draws.
    The colours are the same in both: the table sampled pixel by pixel from the
    CPC 500 mb geopotential height anomaly graphic. */
-const SMOOTH_PALETTE = true;
+/* --------------------------------------------------------------- palettes */
+/* Three colour maps for one field:
+     ref   - the reference ramp, sampled pixel by pixel off a published
+             equatorial Pacific graphic: magenta -> purple -> blue -> white on
+             zero -> yellow -> orange -> red -> black.  The default.
+     ncep  - the NCEP 500 mb geopotential height anomaly table (the one
+             WeatherBell and the CPC draw), interpolated into a ramp.
+     bands - that same table as the hard 17 bands.
+   The value range, the encoding and the contours are identical for all
+   three, so the colour map is a presentation choice and nothing else moves. */
+const PALETTES = [
+  { id: "ref",   label: "Reference ramp" },
+  { id: "ncep",  label: "NCEP 500 mb (smooth)" },
+  { id: "bands", label: "NCEP 500 mb (hard bands)" }
+];
 
 function rampNodes() {
   const nodes = [];
@@ -72,9 +88,27 @@ function rampNodes() {
   return nodes;
 }
 
-function buildLUT() {
+function buildLUT(kind) {
   const lut = new Uint8Array(256 * 3);
-  if (!SMOOTH_PALETTE) {
+
+  /* the reference ramp, read off the published graphic */
+  if (kind === "ref") {
+    const t = state.refTable || [];
+    if (t.length < 2) return lut;
+    for (let i = 0; i < 256; i++) {
+      const v = AMIN + (i / 255) * (AMAX - AMIN);
+      let k = 0;
+      while (k < t.length - 2 && v > t[k + 1][0]) k++;
+      const a = t[k], b = t[k + 1];
+      const f = Math.max(0, Math.min(1, (v - a[0]) / ((b[0] - a[0]) || 1)));
+      for (let j = 0; j < 3; j++)
+        lut[i * 3 + j] = Math.round(a[j + 1] + (b[j + 1] - a[j + 1]) * f);
+    }
+    return lut;
+  }
+
+  /* the NCEP table as the hard bands the reference draws */
+  if (kind === "bands") {
     const edges = bandEdges(AMIN, AMAX);
     for (let i = 0; i < 256; i++) {
       const v = AMIN + (i / 255) * (AMAX - AMIN);
@@ -87,6 +121,8 @@ function buildLUT() {
     }
     return lut;
   }
+
+  /* the same 17 colours interpolated into a continuous ramp */
   const nodes = rampNodes();
   for (let i = 0; i < 256; i++) {
     const v = AMIN + (i / 255) * (AMAX - AMIN);
@@ -98,6 +134,11 @@ function buildLUT() {
       lut[i * 3 + j] = Math.round((a.c[j] + (b.c[j] - a.c[j]) * f) * 255);
   }
   return lut;
+}
+
+function paletteLabel(kind) {
+  const p = PALETTES.find(x => x.id === kind);
+  return p ? p.label : kind;
 }
 
 function deq(q) {
@@ -211,18 +252,61 @@ function contourSegments(grid, nrows, ncols, level) {
 
 /* Contour segments for every 1 degC level, computed once when the day is
    loaded: the section is on a 5 m grid now, so the lines are smooth, and
-   they are reused for every redraw of that day. */
+   they are reused for every redraw of that day.
+   The grid is walked once and every level is tested on the same cell, which
+   keeps a GIF render (a day per frame) quick. */
 function buildContours(grid, nrows, ncols) {
-  const out = [];
-  for (let lv = -7; lv <= 12; lv++) out.push(contourSegments(grid, nrows, ncols, lv));
+  const levels = [];
+  for (let lv = -7; lv <= 12; lv++) levels.push(lv);
+  const out = levels.map(() => []);
+  const n = nrows * ncols;
+
+  /* the values, decoded once */
+  const v = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const q = grid[i];
+    v[i] = q === 255 ? NaN : q / 254 * (AMAX - AMIN) + AMIN;
+  }
+
+  for (let r = 0; r < nrows - 1; r++) {
+    for (let c = 0; c < ncols - 1; c++) {
+      const i0 = r * ncols + c;
+      const a = v[i0], b = v[i0 + 1], d = v[i0 + ncols], e = v[i0 + ncols + 1];
+      if (isNaN(a) || isNaN(b) || isNaN(d) || isNaN(e)) continue;
+      for (let k = 0; k < levels.length; k++) {
+        const level = levels[k];
+        const idx = (a > level ? 8 : 0) | (b > level ? 4 : 0) |
+                    (e > level ? 2 : 0) | (d > level ? 1 : 0);
+        if (idx === 0 || idx === 15) continue;
+        const segs = out[k];
+        const lerp = (v1, v2) => (level - v1) / (v2 - v1);
+        const top = [c + lerp(a, b), r];
+        const right = [c + 1, r + lerp(b, e)];
+        const bottom = [c + lerp(d, e), r + 1];
+        const left = [c, r + lerp(a, d)];
+        const push = (p, q) => segs.push([p[0], p[1], q[0], q[1]]);
+        switch (idx) {
+          case 1: case 14: push(left, bottom); break;
+          case 2: case 13: push(bottom, right); break;
+          case 3: case 12: push(left, right); break;
+          case 4: case 11: push(top, right); break;
+          case 6: case 9: push(top, bottom); break;
+          case 7: case 8: push(left, top); break;
+          case 5: push(left, top); push(bottom, right); break;
+          case 10: push(left, bottom); push(top, right); break;
+        }
+      }
+    }
+  }
   return out;
 }
 
 /* The handle, on the graphic itself.  It is drawn with a light halo so it
    reads over any colour of the field. */
-function drawHandle(ctx, x, y) {
+function drawHandle(ctx, x, y, fs) {
+  const k = fs || 1;
   ctx.save();
-  ctx.font = "bold 13px Helvetica, Arial, sans-serif";
+  ctx.font = "bold " + (13 * k).toFixed(1) + "px Helvetica, Arial, sans-serif";
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
   ctx.lineWidth = 3;
@@ -234,18 +318,16 @@ function drawHandle(ctx, x, y) {
 }
 
 /* ----------------------------------------------------------------- drawing */
-function drawSection(data) {
-  const cv = document.getElementById("sec");
-  const cssW = cv.clientWidth;
-  cv.style.height = Math.round(cssW * 0.34) + 96 + "px";
-  const { ctx, w, h } = fitCanvas(cv);
-  ctx.clearRect(0, 0, w, h);
-
-  const L = 52, R = 10, T = 8, B = 86;
+/* The section panel, drawn into any context.  The page canvas and the GIF
+   frames share this code; only the size, the palette and the smoothing
+   differ. */
+function drawSectionInto(ctx, w, h, data, o) {
+  const L = o.L, R = o.R, T = o.T, B = o.B;
   const pw = w - L - R, ph = h - T - B;
+  const fs = o.fs || 1;
   const nlev = state.depth.length, nlon = state.lons.length;
 
-  drawGrid(ctx, data.sec, nlev, nlon, state.lut, L, T, pw, ph, true);
+  drawGrid(ctx, data.sec, nlev, nlon, o.lut, L, T, pw, ph, o.smooth);
 
   /* contour lines every 1 degC */
   ctx.save();
@@ -285,7 +367,7 @@ function drawSection(data) {
   ctx.strokeRect(L + 0.5, T + 0.5, pw - 1, ph - 1);
 
   /* depth axis */
-  ctx.fillStyle = C_TEXT; ctx.font = "12px Helvetica, Arial, sans-serif";
+  ctx.fillStyle = C_TEXT; ctx.font = (12 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
   for (let d = 0; d <= DEPTH_MAX; d += 100) {
     const y = zy(d);
@@ -310,14 +392,14 @@ function drawSection(data) {
 
   /* colour bar */
   const cbY = T + ph + 40, cbH = 12;
-  const n = state.lut.length / 3;
+  const n = o.lut.length / 3;
   for (let i = 0; i < n; i++) {
-    ctx.fillStyle = "rgb(" + state.lut[i * 3] + "," + state.lut[i * 3 + 1] + "," + state.lut[i * 3 + 2] + ")";
+    ctx.fillStyle = "rgb(" + o.lut[i * 3] + "," + o.lut[i * 3 + 1] + "," + o.lut[i * 3 + 2] + ")";
     ctx.fillRect(L + i / n * pw, cbY, pw / n + 1, cbH);
   }
   ctx.strokeStyle = C_LINE; ctx.lineWidth = 1;
   ctx.strokeRect(L + 0.5, cbY + 0.5, pw - 1, cbH - 1);
-  ctx.fillStyle = C_TEXT; ctx.font = "11px Helvetica, Arial, sans-serif";
+  ctx.fillStyle = C_TEXT; ctx.font = (11 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
   ctx.textBaseline = "top"; ctx.textAlign = "center";
   for (let v = -8; v <= 15; v++) {
     const x = L + (v - AMIN) / (AMAX - AMIN) * pw;
@@ -326,7 +408,18 @@ function drawSection(data) {
   ctx.fillText("Temperature anomaly (°C)", L + pw / 2, cbY + cbH + 18);
 
   /* the handle, under the colour bar's right end */
-  drawHandle(ctx, w - 10, cbY + cbH + 16);
+  drawHandle(ctx, w - 10, cbY + cbH + 16, fs);
+}
+
+function drawSection(data) {
+  const cv = document.getElementById("sec");
+  const cssW = cv.clientWidth;
+  cv.style.height = Math.round(cssW * 0.34) + 96 + "px";
+  const { ctx, w, h } = fitCanvas(cv);
+  ctx.clearRect(0, 0, w, h);
+  drawSectionInto(ctx, w, h, data, {
+    lut: state.lut, smooth: true, fs: 1, L: 52, R: 10, T: 8, B: 86
+  });
 }
 
 function drawIso(ctx, arr, nlon, L, pw, ph, zy, isoY, dashed) {
@@ -343,20 +436,24 @@ function drawIso(ctx, arr, nlon, L, pw, ph, zy, isoY, dashed) {
   ctx.stroke();
 }
 
+function drawMapInto(ctx, w, h, data, o) {
+  const nrow = data.nrow || state.mapLats.length, ncol = data.ncol || state.mapLons.length;
+  drawGrid(ctx, data.map, nrow, ncol, o.lut, 0, 0, w, h, o.smooth);
+  if (state.land) drawLand(ctx, w, h);
+  ctx.strokeStyle = "rgba(17,24,39,0.55)"; ctx.lineWidth = 0.8;
+  ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+
+  /* the handle, opposite the panel's title */
+  drawHandle(ctx, w - 10, 8, o.fs || 1);
+}
+
 function drawMap(data) {
   const cv = document.getElementById("map");
   const cssW = cv.clientWidth;
   cv.style.height = Math.round(cssW * (40.0 / 190.0)) + "px";
   const { ctx, w, h } = fitCanvas(cv);
   ctx.clearRect(0, 0, w, h);
-  const nrow = data.nrow || state.mapLats.length, ncol = data.ncol || state.mapLons.length;
-  drawGrid(ctx, data.map, nrow, ncol, state.lut, 0, 0, w, h, true);
-  if (state.land) drawLand(ctx, w, h);
-  ctx.strokeStyle = "rgba(17,24,39,0.55)"; ctx.lineWidth = 0.8;
-  ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
-
-  /* the handle, opposite the panel's title */
-  drawHandle(ctx, w - 10, 8);
+  drawMapInto(ctx, w, h, data, { lut: state.lut, smooth: true, fs: 1 });
 }
 
 function drawLand(ctx, w, h) {
@@ -443,9 +540,182 @@ function play(on) {
   }
 }
 
+/* -------------------------------------------------------------- GIF export */
+/* The animation is written in the browser by our own GIF89a writer: the
+   palette is ours (240 field colours and 16 chrome colours), so every frame
+   goes in as palette indices and nothing is quantised twice.
+   The field is drawn with the smoothing off, so each field pixel is exactly
+   one palette entry; the chrome (text, coastline, axes) is matched to the
+   nearest palette colour. */
+const GIF_RAMP = 240;
+const GIF_CHROME = [
+  [255, 255, 255],   /* 240 background, and missing data */
+  [31, 41, 55],      /* 241 text */
+  [11, 11, 11],      /* 242 isotherm */
+  [220, 220, 220],   /* 243 land */
+  [154, 154, 154],   /* 244 land edge */
+  [107, 114, 128],   /* 245 muted */
+  [199, 206, 214],   /* 246 axis ticks */
+  [55, 65, 81],      /* 247 frame */
+  [68, 76, 87],      /* 248 contours */
+  [242, 244, 247],   /* 249 near white */
+  [176, 184, 194],   /* 250 */
+  [224, 228, 233],   /* 251 */
+  [136, 146, 160],   /* 252 */
+  [42, 52, 66],      /* 253 */
+  [120, 130, 145],   /* 254 */
+  [0, 0, 0]          /* 255 */
+];
+
+function gifPalette() {
+  const pal = [];
+  for (let i = 0; i < GIF_RAMP; i++) {
+    const k = Math.round(i * 255 / (GIF_RAMP - 1));
+    pal.push([state.lut[k * 3], state.lut[k * 3 + 1], state.lut[k * 3 + 2]]);
+  }
+  for (const c of GIF_CHROME) pal.push(c);
+  return pal;
+}
+
+/* The field colours, addressed by the encoded value, so the pixels that go
+   into the GIF are exact palette entries. */
+function gifFieldLut(pal) {
+  const lut = new Uint8Array(256 * 3);
+  for (let q = 0; q < 255; q++) {
+    const i = Math.round(q * (GIF_RAMP - 1) / 254);
+    lut[q * 3] = pal[i][0];
+    lut[q * 3 + 1] = pal[i][1];
+    lut[q * 3 + 2] = pal[i][2];
+  }
+  lut[255 * 3] = 255; lut[255 * 3 + 1] = 255; lut[255 * 3 + 2] = 255;
+  return lut;
+}
+
+function makeQuantizer(pal) {
+  const exact = new Map();
+  for (let i = 0; i < pal.length; i++) {
+    const key = (pal[i][0] << 16) | (pal[i][1] << 8) | pal[i][2];
+    if (!exact.has(key)) exact.set(key, i);
+  }
+  return { pal: pal, exact: exact, cube: new Int16Array(32768).fill(-1) };
+}
+
+function nearestPal(q, r, g, b) {
+  let best = 0, bd = Infinity;
+  const p = q.pal;
+  for (let i = 0; i < p.length; i++) {
+    const dr = p[i][0] - r, dg = p[i][1] - g, db = p[i][2] - b;
+    const d = dr * dr * 3 + dg * dg * 6 + db * db;   /* green counts most */
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function quantize(q, img, w, h) {
+  const out = new Uint8Array(w * h);
+  const d = img.data, exact = q.exact, cube = q.cube;
+  for (let i = 0, p = 0; i < out.length; i++, p += 4) {
+    const r = d[p], g = d[p + 1], b = d[p + 2];
+    const key = (r << 16) | (g << 8) | b;
+    let idx = exact.get(key);
+    if (idx === undefined) {
+      const ci = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      idx = cube[ci];
+      if (idx < 0) { idx = nearestPal(q, r, g, b); cube[ci] = idx; }
+    }
+    out[i] = idx;
+  }
+  return out;
+}
+
+function gifSize(w) {
+  const headH = 44, mapH = Math.round(w * 40 / 190),
+        secH = Math.round(w * 0.30) + 78, footH = 24;
+  return { w: w, h: headH + mapH + secH + footH,
+           headH: headH, mapH: mapH, secH: secH, footH: footH };
+}
+
+function drawGifFrame(ctx, S, data, iso, o) {
+  const w = S.w, fs = o.fs;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+
+  /* header */
+  ctx.fillStyle = C_TEXT;
+  ctx.font = "bold " + (16 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
+  ctx.fillText("ARMOR3D subsurface temperature anomaly", 8, 20 * fs);
+  ctx.textAlign = "right";
+  ctx.font = (14 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
+  ctx.fillText(fmtDate(iso), w - 8, 20 * fs);
+  ctx.textAlign = "left";
+  ctx.fillStyle = C_MUTED;
+  ctx.font = (11.5 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
+  ctx.fillText("Equatorial Pacific · 5°S-5°N band mean · 0-500 m", 8, 35 * fs);
+
+  /* the surface map */
+  ctx.save();
+  ctx.translate(0, S.headH);
+  drawMapInto(ctx, w, S.mapH, data, { lut: o.lut, smooth: false, fs: fs });
+  ctx.restore();
+
+  /* the section */
+  ctx.save();
+  ctx.translate(0, S.headH + S.mapH);
+  drawSectionInto(ctx, w, S.secH, data, {
+    lut: o.lut, smooth: false, fs: fs, L: 52, R: 10, T: 6, B: 78
+  });
+  ctx.restore();
+
+  /* footer: where the data came from, and the handle */
+  const fy = S.headH + S.mapH + S.secH;
+  ctx.fillStyle = C_MUTED;
+  ctx.font = (10.5 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Data: Copernicus Marine Service, ARMOR3D (CLS)", 8, fy + 15 * fs);
+  ctx.textAlign = "right";
+  ctx.fillText("@Massachusettswx", w - 8, fy + 15 * fs);
+  ctx.textAlign = "left";
+}
+
+async function buildGif(opts, onProgress) {
+  const days = state.manifest.days;
+  const end = Math.max(0, Math.min(state.day, days.length - 1));
+  const count = Math.max(1, Math.min(opts.frames, end + 1));
+  const start = end - count + 1;
+  const S = gifSize(opts.width);
+  const pal = gifPalette();
+  const fieldLut = gifFieldLut(pal);
+  const quant = makeQuantizer(pal);
+  const cv = document.createElement("canvas");
+  cv.width = S.w; cv.height = S.h;
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  const frames = [];
+  for (let k = 0; k < count; k++) {
+    const i = start + k;
+    const rec = await loadDay(i);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, S.w, S.h);
+    drawGifFrame(ctx, S, rec, days[i], {
+      lut: fieldLut, fs: opts.width >= 800 ? 1.15 : 1
+    });
+    const img = ctx.getImageData(0, 0, S.w, S.h);
+    frames.push({ indices: quantize(quant, img, S.w, S.h), delayMs: opts.delay });
+    if (onProgress) onProgress(k + 1, count);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  const bytes = GifWriter.encode(S.w, S.h, pal, frames, 0);
+  return { bytes: bytes, w: S.w, h: S.h, frames: count,
+           first: days[start], last: days[end] };
+}
+
 /* -------------------------------------------------------------------- init */
 async function init() {
-  state.lut = buildLUT();
+  try {
+    state.refTable = await getJSON("data/palette_ref.json");
+  } catch (e) { state.refTable = null; }
+  state.palette = "ref";
+  state.lut = buildLUT(state.palette);
   const manifest = await getJSON("data/manifest.json");
   state.manifest = manifest;
 
@@ -474,6 +744,60 @@ async function init() {
   document.getElementById("prev").addEventListener("click", () => show(state.day - 1));
   document.getElementById("next").addEventListener("click", () => show(state.day + 1));
   document.getElementById("latest").addEventListener("click", () => show(manifest.days.length - 1));
+
+  /* the colour map */
+  const palSel = document.getElementById("palette");
+  palSel.value = state.palette;
+  palSel.addEventListener("change", () => {
+    state.palette = palSel.value;
+    state.lut = buildLUT(state.palette);
+    document.getElementById("colortable").textContent =
+      state.palette === "ref"
+        ? "Colour table: reference ramp (sampled from a published equatorial Pacific graphic)"
+        : "Colour table: NCEP 500 mb geopotential height anomaly palette";
+    show(state.day);
+  });
+
+  /* the GIF */
+  const gFrames = document.getElementById("gifFrames");
+  const gSpeed = document.getElementById("gifSpeed");
+  const gSpeedOut = document.getElementById("gifSpeedOut");
+  const gSize = document.getElementById("gifSize");
+  const gMake = document.getElementById("gifMake");
+  const gStatus = document.getElementById("gifStatus");
+  const gPreview = document.getElementById("gifPreview");
+  const gDownload = document.getElementById("gifDownload");
+  const speedOut = () => { gSpeedOut.textContent = gSpeed.value + " ms / frame"; };
+  speedOut();
+  gSpeed.addEventListener("input", speedOut);
+  gMake.addEventListener("click", async () => {
+    gMake.disabled = true;
+    gDownload.removeAttribute("href");
+    gStatus.textContent = "rendering…";
+    try {
+      const res = await buildGif({
+        frames: parseInt(gFrames.value, 10) || 24,
+        delay: parseInt(gSpeed.value, 10) || 300,
+        width: parseInt(gSize.value, 10) || 640
+      }, (done, total) => {
+        gStatus.textContent = "rendering frame " + done + " of " + total + "…";
+      });
+      const blob = new Blob([res.bytes], { type: "image/gif" });
+      if (gPreview.dataset.url) URL.revokeObjectURL(gPreview.dataset.url);
+      const url = URL.createObjectURL(blob);
+      gPreview.dataset.url = url;
+      gPreview.src = url;
+      gPreview.classList.add("on");
+      gDownload.classList.add("on");
+      gDownload.href = url;
+      gDownload.download = "armor3d_" + res.first + "_" + res.last + "_" + res.frames + "f.gif";
+      gStatus.textContent = res.w + " × " + res.h + " px · " + res.frames +
+        " frames · " + (blob.size / 1024).toFixed(0) + " kB";
+    } catch (err) {
+      gStatus.textContent = "failed: " + err.message;
+    }
+    gMake.disabled = false;
+  });
   document.getElementById("d0").textContent = fmtDate(manifest.days[0]);
   document.getElementById("d1").textContent = fmtDate(manifest.days[manifest.days.length - 1]);
   document.getElementById("updated").textContent =

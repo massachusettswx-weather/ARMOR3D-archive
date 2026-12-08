@@ -8,6 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.path import Path
 from matplotlib.patches import PathPatch
+import matplotlib.patheffects as pe
 from matplotlib.ticker import FixedLocator, FixedFormatter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -118,7 +119,7 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
     iso20c = smooth_lon(anom.band_mean_masked(z20c, ~np.isnan(z20c), w), k=7)
 
     lp = np.mod(lon, 360.0)
-    cmap = wb.smooth_ramp(VMIN, VMAX)
+    cmap = wb.reference_ramp(VMIN, VMAX)
     norm = matplotlib.colors.Normalize(vmin=VMIN, vmax=VMAX)
     edges = None
 
@@ -186,12 +187,13 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
         for s in axm.spines.values():
             s.set_color("#374151")
             s.set_linewidth(0.9)
+        halo = [pe.withStroke(linewidth=2.6, foreground="white")]
         axm.text(0.006, 0.90, "Surface temperature anomaly (0 m)",
                  transform=axm.transAxes, fontsize=10.5, fontweight="bold",
-                 color="#111827", va="top")
+                 color="#111827", va="top", path_effects=halo)
         axm.text(0.994, 0.90, "box = the section below",
                  transform=axm.transAxes, fontsize=9, color=C_MUTED,
-                 ha="right", va="top")
+                 ha="right", va="top", path_effects=halo)
 
     # ---- section ---------------------------------------------------------
     pc = ax.pcolormesh(lp, z, A, cmap=cmap, norm=norm, shading="auto",
@@ -255,7 +257,8 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
              fontsize=8.5, color=C_MUTED, va="center")
     fig.text(0.985, 0.048, "@Massachusettswx", fontsize=10, fontweight="bold",
              color="#111827", ha="right", va="center")
-    fig.text(0.062, 0.024, "Colour table: NCEP 500 mb geopotential height anomaly palette",
+    fig.text(0.062, 0.024,
+             "Colour table: reference ramp, sampled from a published equatorial Pacific graphic",
              fontsize=8.5, color=C_MUTED, va="center")
 
     os.makedirs(OUT, exist_ok=True)

@@ -20,7 +20,8 @@ h1{font-size:27px; margin:0 0 6px; letter-spacing:-.2px}
 main{max-width:1600px; margin:0 auto; padding:0 28px}
 .panel{background:var(--paper); border:1px solid #cfd6dd; padding:8px 12px 4px}
 .mapwrap{position:relative; margin-bottom:4px}
-.maptitle{position:absolute; left:10px; top:6px; font-size:14px; font-weight:700}
+.maptitle{position:absolute; left:10px; top:6px; font-size:14px; font-weight:700;
+  text-shadow:0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff}
 canvas{display:block; width:100%}
 .secwrap{position:relative}
 .legend{
@@ -39,9 +40,35 @@ canvas{display:block; width:100%}
   border:1px solid #9ca3af; background:#f8fafc; color:var(--text);
 }
 .btn:hover{background:#eef2f7}
+.btn.primary{background:#1f2937; color:#fff; border-color:#1f2937}
+.btn.primary:hover{background:#374151}
+.btn[disabled]{opacity:.55; cursor:default}
 input[type=range]{flex:1 1 320px; min-width:240px}
 .dates{display:flex; justify-content:space-between; width:100%; font-size:12px; color:var(--muted)}
 .updated{width:100%; font-size:12px; color:var(--muted)}
+.pick{font-size:13px; display:inline-flex; align-items:center; gap:6px}
+.pick select, .pick input[type=number]{
+  font:inherit; font-size:13px; padding:4px 6px;
+  border:1px solid #9ca3af; background:#fff; color:var(--text);
+}
+.pick input[type=number]{width:66px}
+.pick.wide input[type=range]{flex:0 1 220px; min-width:150px}
+.readout{font-size:12px; color:var(--muted); min-width:92px; display:inline-block}
+.gifpanel{
+  background:var(--paper); border:1px solid #cfd6dd; margin-top:8px; padding:10px 14px 12px;
+}
+.gifhead{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:8px}
+.giftitle{font-size:16px; font-weight:700}
+.gifhint{font-size:12.5px; color:var(--muted)}
+.gifrow{display:flex; align-items:center; gap:16px; flex-wrap:wrap}
+.gifstatus{font-size:12.5px; color:var(--muted); margin-top:8px; min-height:17px}
+.gifout{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:8px}
+.gifout img{
+  display:none; max-width:100%; max-height:420px; border:1px solid #cfd6dd; background:#fff;
+}
+.gifout img.on{display:block}
+.gifout a.btn{display:none}
+.gifout a.btn.on{display:inline-block}
 footer{
   max-width:1600px; margin:10px auto 18px; padding:0 28px;
   display:flex; gap:24px; font-size:12px; color:var(--muted); align-items:baseline;

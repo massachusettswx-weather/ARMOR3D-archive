@@ -90,6 +90,36 @@ def continuous(level_step=0.25, vmin=-6.0, vmax=12.0):
         "wb500_anomaly_c", list(zip(c, cols)), vmin=vmin, vmax=vmax)
 
 
+def reference_ramp(vmin=-8.0, vmax=15.0, path=None):
+    """The reference ramp, sampled pixel by pixel off a published equatorial
+    Pacific graphic: magenta -> purple -> blue -> white on zero -> yellow ->
+    orange -> red -> black.
+
+    The reference bar is not linear in value (its ticks sit at 15, 13, 11, 9
+    and then every unit down to -6), so the colours were read off the bar at
+    the value each one carries rather than at an even spacing.  The table
+    lives in data/palette_ref.json and is the same table the site uses.
+    """
+    import json
+    import os
+    from matplotlib.colors import LinearSegmentedColormap
+    if path is None:
+        here = os.path.dirname(os.path.abspath(__file__))
+        for cand in (os.path.join(here, "data", "palette_ref.json"),
+                     os.path.join(here, "docs", "data", "palette_ref.json")):
+            if os.path.exists(cand):
+                path = cand
+                break
+        else:
+            raise IOError("palette_ref.json not found")
+    tab = json.load(open(path))
+    vals = np.array([t[0] for t in tab], dtype=float)
+    cols = [(t[1] / 255.0, t[2] / 255.0, t[3] / 255.0) for t in tab]
+    pos = (vals - vmin) / (vmax - vmin)
+    return LinearSegmentedColormap.from_list("reference_ramp",
+                                             list(zip(pos, cols)), N=256)
+
+
 def smooth_ramp(vmin=-8.0, vmax=15.0):
     """The same 17 colours as a CONTINUOUS ramp.
 
