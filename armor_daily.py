@@ -17,7 +17,10 @@ LAT_MAP = (498, 818)
 LON_SEC = [(2400, 2880), (0, 800)]
 LON_MAP = [(2240, 2880), (0, 880)]
 NLEV = 37
-AMIN, AMAX = -8.0, 12.0
+AMIN, AMAX = -8.0, 15.0
+MAP_STEP = 0.25        # degC: finer than the narrowest colour band
+DZ = 5.0              # m: the section's depth grid
+ZMAX = 500.0          # m
 MONTH_MID = []
 _d = 0
 for _nd in (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31):
@@ -136,15 +139,24 @@ def build_record(url, doy):
     iso = anom.band_mean_masked(z20, ~np.isnan(z20), w)
     isoc = interp_monthly(st["iso"], doy)
 
+    # The surface map is kept at the source resolution (1/8 deg).  The value
+    # is rounded to MAP_STEP, which is finer than the narrowest colour band,
+    # so the picture is unchanged but the payload compresses far better.
     s_clim = interp_monthly(st["surf"], doy)
-    mrows = np.nanmean((smap - s_clim).reshape(80, 4, 380, 4), axis=(1, 3))
+    manom = smap - s_clim
+    manom = np.round(manom / MAP_STEP) * MAP_STEP
+
+    # The section is put on a regular 5 m grid from 0 to 500 m, the same
+    # treatment the static figure gets: the panel's depth axis is then the
+    # real depth of every row.
+    znew, A = anom.regular_depth(depth, anomaly, step=DZ, zmax=ZMAX)
 
     return {
-        "sec": quantise(anomaly),
+        "sec": quantise(A),
         "iso": quantise_depth(iso),
         "isoc": quantise_depth(isoc),
-        "map": quantise(mrows),
-        "band": quantise(anomaly),
+        "map": quantise(manom),
+        "depth": znew,
     }
 
 

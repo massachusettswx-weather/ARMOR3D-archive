@@ -15,7 +15,7 @@ data/cpc_500hgt_5dintvl.png), so they are exact rather than eyeballed.
 The bands are laid out on the data range the way the reference lays them on its
 own: eight equal bands below zero, the white band on zero, eight equal bands
 above it.  The reference range is symmetric (-510 .. +510 m); ours is not
-(-6 .. +12 degC), so the cold bands come out narrower than the warm ones.
+(-8 .. +15 degC), so the cold bands come out narrower than the warm ones.
 """
 import numpy as np
 from matplotlib.colors import ListedColormap, BoundaryNorm

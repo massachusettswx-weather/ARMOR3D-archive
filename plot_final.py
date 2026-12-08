@@ -23,7 +23,7 @@ C_MUTED = "#6b7280"
 C_LAND = "#dcdcdc"
 C_EDGE = "#9a9a9a"
 
-VMIN, VMAX, STEP = -6.0, 12.0, 0.5
+VMIN, VMAX, STEP = -8.0, 15.0, 0.5
 MAP_X0, MAP_X1 = 100.0, 290.0          # 100E .. 70W, Pacific centred
 MAP_LAT_SPAN = 40.0                       # 20S..20N, as on the site
 SEC_X0, SEC_X1 = 120.0625, 280.0625    # 120E .. 80W
@@ -194,7 +194,7 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
     # ---- section ---------------------------------------------------------
     pc = ax.pcolormesh(lp, z, A, cmap=cmap, norm=norm, shading="auto",
                         rasterized=True)
-    ax.contour(lp, z, A, levels=np.arange(-5.5, 11.5, 1.0),
+    ax.contour(lp, z, A, levels=np.arange(-7.5, 12.5, 1.0),
                colors="#111827", linewidths=0.45, alpha=0.28)
     ax.plot(lp, iso20, color="#0b0b0b", lw=2.0, zorder=5)
     ax.plot(lp, iso20c, color="#0b0b0b", lw=1.6, ls=(0, (5, 3)), zorder=5)
@@ -209,13 +209,13 @@ def build(date_str, clim_label, out_png, out_pdf, with_map=True):
 
     cb = fig.colorbar(pc, cax=cax, orientation="horizontal", extend="both",
                       boundaries=edges, spacing="uniform",
-                      ticks=np.arange(-6, 12.1, 1))
+                      ticks=np.arange(-8, 15.1, 1))
     cb.outline.set_linewidth(0.8)
     cb.outline.set_edgecolor("#374151")
     cb.ax.tick_params(labelsize=9, colors=C_TEXT, length=3)
     cb.set_label("Temperature anomaly ($\degree$C)", color=C_TEXT, fontsize=10.5,
                  labelpad=6)
-    for lbl, v in zip(cb.ax.get_xticklabels(), np.arange(-6, 12.1, 1)):
+    for lbl, v in zip(cb.ax.get_xticklabels(), np.arange(-8, 15.1, 1)):
         if abs(v) < 1e-9:
             lbl.set_fontweight("bold")
             lbl.set_color("#0b0b0b")

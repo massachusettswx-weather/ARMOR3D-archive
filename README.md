@@ -144,3 +144,34 @@ independent paths now start this repo's update job:
 Each of them is idempotent: a run that finds no new day commits nothing, so
 the extra triggers leave the history clean.
 
+### The payload (what the page actually gets)
+
+One file per day, `docs/data/day_YYYYMMDD.bin.gz`, and the same three panels
+every time:
+
+* **the surface map** at the source grid, 1/8 deg (1520 x 320 for 100E-80W,
+  20S-20N). The value is rounded to 0.25 degC, which is finer than the
+  narrowest colour band, so the picture is unchanged and the payload
+  compresses well.
+* **the section** on a regular 5 m grid from 0 to 500 m (101 rows x 1280
+  columns for 120E-80W).
+* **the 20 degC isotherm**, the day and the climatological one.
+
+The colour table runs from **-8 to +15 degC**.
+
+Two things this fixed, both worth knowing before touching the builder:
+
+* **The section was stretched.** It used to carry the 37 native levels, which
+  reach 1100 m, drawn evenly onto a panel labelled 0-500 m. Every row below
+  500 m was real data sitting at the wrong depth, and the deep ocean was
+  compressed into the bottom of the panel. The section is now interpolated
+  onto a regular 5 m grid, the same treatment the static figure gets, so the
+  depth axis is the real depth of every row.
+* **The section was biased.** The stored numbers did not reproduce from the
+  current climatology: they ran up to 7 degC away from the figure's own
+  computation in the upper 200 m, where the zonal gradient is steepest.
+  The archive was rebuilt from the source with the figure's own method, and
+  the two now agree to 0.02 degC (the quantisation step).
+
+The depth-time panel was removed from the page; it was the one thing on it
+that was not a view of the day being shown.

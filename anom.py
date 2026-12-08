@@ -14,6 +14,9 @@ DAYS_IN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 DEPTHS = np.array([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90,
                     100, 125, 150, 175, 200, 225, 250, 275, 300, 350, 400, 450, 500,
                     550, 600, 700, 800, 900, 1000, 1100], dtype=np.float32)
+# The site's section is drawn on a regular 5 m grid from 0 to 500 m, so the
+# depth axis on the panel is exact instead of a stretched set of levels.
+DEPTHS_FINE = np.arange(0.0, 500.0 + 1e-9, 5.0, dtype=np.float32)
 MONTH_MID = []
 _d = 0
 for _nd in DAYS_IN:

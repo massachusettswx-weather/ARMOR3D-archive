@@ -23,7 +23,7 @@ const BAND_COLORS = [
   [0.647, 0.000, 0.000]    // dark red (warm extreme)
 ];
 const NCOLD = 8;
-const AMIN = -8.0, AMAX = 12.0;
+const AMIN = -8.0, AMAX = 15.0;
 const DEPTH_MAX = 500;
 
 const C_TEXT = "#1f2937", C_MUTED = "#6b7280", C_LINE = "#374151";
@@ -37,7 +37,6 @@ const state = {
   lons: null,
   mapLats: null,
   mapLons: null,
-  hov: null,
   day: 0,
   cache: new Map(),
   playing: false,
@@ -178,11 +177,20 @@ function contourSegments(grid, nrows, ncols, level) {
   return segs;
 }
 
+/* Contour segments for every 1 degC level, computed once when the day is
+   loaded: the section is on a 5 m grid now, so the lines are smooth, and
+   they are reused for every redraw of that day. */
+function buildContours(grid, nrows, ncols) {
+  const out = [];
+  for (let lv = -7; lv <= 12; lv++) out.push(contourSegments(grid, nrows, ncols, lv));
+  return out;
+}
+
 /* ----------------------------------------------------------------- drawing */
 function drawSection(data) {
   const cv = document.getElementById("sec");
   const cssW = cv.clientWidth;
-  cv.style.height = Math.round(cssW * 0.28) + 96 + "px";
+  cv.style.height = Math.round(cssW * 0.34) + 96 + "px";
   const { ctx, w, h } = fitCanvas(cv);
   ctx.clearRect(0, 0, w, h);
 
@@ -199,8 +207,11 @@ function drawSection(data) {
   ctx.clip();
   ctx.strokeStyle = "rgba(17,24,39,0.28)";
   ctx.lineWidth = 0.6;
-  for (let lv = -7; lv <= 11; lv++) {
-    const segs = contourSegments(data.sec, nlev, nlon, lv);
+  /* the contour segments are computed once per day, when the day is
+     loaded, and reused for every redraw of that day */
+  const cont = data.contours;
+  for (let k = 0; k < cont.length; k++) {
+    const segs = cont[k];
     ctx.beginPath();
     for (const s of segs) {
       const x0 = L + s[0] / (nlon - 1) * pw;
@@ -261,7 +272,7 @@ function drawSection(data) {
   ctx.strokeRect(L + 0.5, cbY + 0.5, pw - 1, cbH - 1);
   ctx.fillStyle = C_TEXT; ctx.font = "11px Helvetica, Arial, sans-serif";
   ctx.textBaseline = "top"; ctx.textAlign = "center";
-  for (let v = -8; v <= 12; v++) {
+  for (let v = -8; v <= 15; v++) {
     const x = L + (v - AMIN) / (AMAX - AMIN) * pw;
     ctx.fillText(String(v), x, cbY + cbH + 3);
   }
@@ -288,7 +299,7 @@ function drawMap(data) {
   cv.style.height = Math.round(cssW * (40.0 / 190.0)) + "px";
   const { ctx, w, h } = fitCanvas(cv);
   ctx.clearRect(0, 0, w, h);
-  const nrow = state.mapLats.length, ncol = state.mapLons.length;
+  const nrow = data.nrow || state.mapLats.length, ncol = data.ncol || state.mapLons.length;
   drawGrid(ctx, data.map, nrow, ncol, state.lut, 0, 0, w, h, true);
   if (state.land) drawLand(ctx, w, h);
   ctx.strokeStyle = "rgba(17,24,39,0.55)"; ctx.lineWidth = 0.8;
@@ -329,60 +340,6 @@ function drawLand(ctx, w, h) {
   ctx.restore();
 }
 
-function drawHov() {
-  const cv = document.getElementById("hov");
-  const cssW = cv.clientWidth;
-  /* grow into whatever is left of the window, so the page does not end in
-     a band of empty background */
-  const base = Math.round(cssW * 0.20) + 44;
-  /* grow into whatever is left of the window, so the page does not end in
-     a band of empty background.  Measure from the canvas' own top, not from
-     its current height: before the first draw the canvas still carries its
-     intrinsic 2:1 ratio and is far taller than it will be. */
-  const r = cv.getBoundingClientRect();
-  const spare = window.innerHeight - (r.top + base) - 104;
-  cv.style.height = base + Math.max(0, Math.min(spare, 280)) + "px";
-  const { ctx, w, h } = fitCanvas(cv);
-  ctx.clearRect(0, 0, w, h);
-  const L = 52, R = 10, T = 8, B = 30;
-  const pw = w - L - R, ph = h - T - B;
-  const nDays = state.hov.days, nlev = state.hov.depth;
-  const grid = new Uint8Array(nlev * nDays);
-  for (let d = 0; d < nDays; d++)
-    for (let z = 0; z < nlev; z++)
-      grid[z * nDays + d] = state.hov.codes[d * nlev + z];
-  const tmp = { sec: grid };
-  drawGrid(ctx, grid, nlev, nDays, state.lut, L, T, pw, ph, true);
-
-  /* marker */
-  const x = L + (state.day + 0.5) / nDays * pw;
-  ctx.strokeStyle = "#111827"; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
-
-  ctx.strokeStyle = C_LINE; ctx.lineWidth = 1;
-  ctx.strokeRect(L + 0.5, T + 0.5, pw - 1, ph - 1);
-  ctx.fillStyle = C_TEXT; ctx.font = "12px Helvetica, Arial, sans-serif";
-  ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  for (let d = 0; d <= DEPTH_MAX; d += 100) {
-    const y = T + d / DEPTH_MAX * ph;
-    ctx.fillText(String(d), L - 8, y);
-  }
-  ctx.save();
-  ctx.translate(16, T + ph / 2); ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = "center"; ctx.fillText("Depth (m)", 0, 0);
-  ctx.restore();
-  ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const nTicks = 6;
-  for (let i = 0; i <= nTicks; i++) {
-    const d = Math.round(i * (nDays - 1) / nTicks);
-    const x = L + (d + 0.5) / nDays * pw;
-    ctx.textAlign = i === 0 ? "left" : (i === nTicks ? "right" : "center");
-    ctx.fillText(fmtDate(state.manifest.days[d]), x, T + ph + 6);
-  }
-  ctx.textAlign = "center";
-  ctx.fillText("Time", L + pw / 2, T + ph + 20);
-}
-
 /* ------------------------------------------------------------- day loading */
 async function loadDay(i) {
   const iso = state.manifest.days[i];
@@ -399,7 +356,8 @@ async function loadDay(i) {
   const iso1 = new Uint8Array(buf.buffer, base + p, nlon); p += nlon;
   const iso2 = new Uint8Array(buf.buffer, base + p, nlon); p += nlon;
   const map = new Uint8Array(buf.buffer, base + p, nrow * ncol); p += nrow * ncol;
-  const rec = { sec, iso: iso1, isoc: iso2, map };
+  const rec = { sec, iso: iso1, isoc: iso2, map, nrow, ncol,
+                contours: buildContours(sec, nlev, nlon) };
   state.cache.set(iso, rec);
   return rec;
 }
@@ -417,7 +375,6 @@ async function show(i) {
   document.getElementById("slider").value = i;
   drawSection(rec);
   drawMap(rec);
-  drawHov();
 }
 
 function play(on) {
@@ -452,10 +409,6 @@ async function init() {
   state.mapLats = new Float32Array(st.buffer, sb + p, nrow); p += nrow * 4;
   state.mapLons = new Float32Array(st.buffer, sb + p, ncol); p += ncol * 4;
 
-  const hovBin = await getBin("data/hovmol.bin");
-  const hv = new DataView(hovBin.buffer);
-  state.hov = { days: hv.getUint32(0, true), depth: nlev, codes: new Uint8Array(hovBin.buffer, 4) };
-
   try {
     state.land = await getJSON("assets/land.json");
   } catch (e) { state.land = null; }
@@ -472,15 +425,6 @@ async function init() {
   document.getElementById("d1").textContent = fmtDate(manifest.days[manifest.days.length - 1]);
   document.getElementById("updated").textContent =
     "Archive " + manifest.days.length + " days, last updated " + manifest.updated;
-
-  const hovEl = document.getElementById("hov");
-  hovEl.addEventListener("click", e => {
-    const r = hovEl.getBoundingClientRect();
-    const L = 52, R = 10;
-    const pw = r.width - L - R;
-    const d = Math.floor((e.clientX - r.left - L) / pw * manifest.days.length);
-    show(Math.max(0, Math.min(manifest.days.length - 1, d)));
-  });
 
   window.addEventListener("resize", () => show(state.day));
   document.addEventListener("keydown", e => {

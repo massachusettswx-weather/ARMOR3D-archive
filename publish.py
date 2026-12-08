@@ -32,8 +32,11 @@ def sync():
 
     sdata = os.path.join(SITE, "data")
     ddata = os.path.join(DOCS, "data")
+    # the repo copy mirrors the site: a payload file that is no longer part of
+    # the site (an old day, the depth-time file, the stray band files) goes
+    # away with it
     for name in os.listdir(ddata):
-        if name.startswith("day_") and not os.path.exists(os.path.join(sdata, name)):
+        if not os.path.exists(os.path.join(sdata, name)):
             os.remove(os.path.join(ddata, name))
 
     for name in SOURCES:

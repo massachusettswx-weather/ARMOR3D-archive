@@ -34,18 +34,19 @@ def static_bin():
 
 def write_static():
     """depth / section lons / map lats / map lons."""
+    import anom
     st = armor_daily.load_static()
-    nlev = st["band"].shape[1]
+    nlev = len(anom.DEPTHS_FINE)
     nlon = st["band"].shape[2]
     # section display longitudes: 120.0625E .. 280.0625 (continuous)
     lons = (120.0625 + 0.125 * np.arange(nlon)).astype(np.float32)
     lat = -82.1875 + 0.125 * np.arange(1378)
-    map_lats = lat[LAT_MAP[0]:LAT_MAP[1]:4].astype(np.float32)
-    map_lons = (100.0625 + 0.5 * np.arange(380)).astype(np.float32)
+    # the map axes are the source grid: 1/8 deg, no decimation
+    map_lats = lat[LAT_MAP[0]:LAT_MAP[1]].astype(np.float32)
+    map_lons = (100.0625 + 0.125 * np.arange(1520)).astype(np.float32)
     out = bytearray()
     out += np.array([nlev, nlon, len(map_lats), len(map_lons)], dtype="<u4").tobytes()
-    import anom
-    out += anom.DEPTHS.tobytes()
+    out += anom.DEPTHS_FINE.tobytes()
     out += lons.tobytes()
     out += map_lats.tobytes()
     out += map_lons.tobytes()
@@ -84,32 +85,9 @@ def all_days():
     return out
 
 
-def zonal_codes(sec):
-    """Zonal mean of a band section -> one quantised code per depth."""
-    s = sec.astype(np.float32)
-    ok = s != 255
-    vals = np.where(ok, s, 0.0) / 254.0 * (armor_daily.AMAX - armor_daily.AMIN) + armor_daily.AMIN
-    n = ok.sum(axis=1).astype(np.float32)
-    mean = np.where(n > 0, vals.sum(axis=1) / np.maximum(n, 1.0), np.nan)
-    return armor_daily.quantise(mean)
-
-
-def hov_codes(days):
-    """Day-major codes for the depth-time panel.  Rebuilt from the day files
-    themselves, so it works on a bare checkout with no scratch state."""
-    rows = [zonal_codes(load_day(iso)["sec"]) for iso in days]
-    if not rows:
-        return np.zeros(0, dtype=np.uint8)
-    return np.concatenate(rows).astype(np.uint8)
-
-
 def write_manifest():
     days = sorted(f[4:12] for f in os.listdir(DATA)
                   if f.startswith("day_") and f.endswith(".bin.gz"))
-    codes = hov_codes(days)
-    with open(os.path.join(DATA, "hovmol.bin"), "wb") as fh:
-        fh.write(np.array(len(days), dtype="<u4").tobytes())
-        fh.write(codes.tobytes())
 
     latest = days[-1] if days else None
     maxs = mins = ""
