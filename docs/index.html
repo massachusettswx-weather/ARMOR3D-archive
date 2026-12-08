@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ARMOR3D Subsurface Temperature Anomaly - Equatorial Pacific</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=65edf7fbdbb6">
 </head>
 <body>
 <header class="top">
@@ -59,7 +59,7 @@
     </div>
     <div class="gifrow">
       <label class="pick">Frames
-        <input type="number" id="gifFrames" min="2" max="120" step="1" value="24">
+        <input type="number" id="gifFrames" min="2" max="720" step="1" value="24">
       </label>
       <label class="pick wide">Speed
         <input type="range" id="gifSpeed" min="50" max="2000" step="10" value="300">
@@ -74,7 +74,9 @@
         </select>
       </label>
       <button id="gifMake" class="btn primary">Render GIF</button>
+      <button id="gifCancel" class="btn cancel">Cancel</button>
     </div>
+    <div class="gifestimate" id="gifEstimate"></div>
     <div class="gifstatus" id="gifStatus"></div>
     <div class="gifout">
       <img id="gifPreview" alt="preview of the animation">
@@ -97,7 +99,23 @@
 
 <div class="loading" id="loading">loading the archive&hellip;</div>
 
-<script src="gif.js"></script>
-<script src="app.js"></script>
+<script src="gif.js?v=65edf7fbdbb6"></script>
+<script src="app.js?v=65edf7fbdbb6"></script>
+<script>
+/* If this page is newer than the scripts it loaded, the browser may have
+   served a cached app.js?v=65edf7fbdbb6 from before the GIF exporter existed - the panel
+   would be there and the button would do nothing.  Catch that here and
+   force one clean reload; the session flag keeps it from looping. */
+setTimeout(function () {
+  if (typeof GifWriter !== "undefined" && typeof buildGif === "function") return;
+  try {
+    if (sessionStorage.getItem("armor3d_reload")) return;
+    sessionStorage.setItem("armor3d_reload", "1");
+  } catch (e) { return; }
+  var u = new URL(location.href);
+  u.searchParams.set("_r", String(Date.now()));
+  location.replace(u.toString());
+}, 1200);
+</script>
 </body>
 </html>

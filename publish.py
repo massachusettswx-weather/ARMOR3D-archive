@@ -15,8 +15,8 @@ SOURCES = [
     "anom.py", "armor.py", "armor_daily.py", "build_clim.py", "build_land.py",
     "build_maps.py", "build_site.py", "build_surf.py", "build_surf_all.py",
     "extract.py", "finalize_clim.py", "finalize_surf.py", "keys.py",
-    "plot_final.py", "prep_static.py", "publish.py", "update.py",
-    "wbcolormap.py",
+    "plot_final.py", "prep_static.py", "publish.py", "stamp_assets.py",
+    "update.py", "wbcolormap.py",
 ]
 
 
@@ -46,6 +46,12 @@ def sync():
 
     # GitHub Pages must not run Jekyll over the payload
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
+
+    # version the static assets by content hash, so a browser can never
+    # pair a new index.html with an old app.js
+    import stamp_assets
+    v = stamp_assets.stamp(DOCS)
+    print("asset stamp %s" % v)
 
     days = [f for f in os.listdir(ddata) if f.startswith("day_")]
     print("synced %d day files -> %s" % (len(days), DOCS))

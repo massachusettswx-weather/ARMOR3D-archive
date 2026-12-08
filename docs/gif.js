@@ -20,19 +20,40 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  /* A byte buffer that grows: a 700 frame animation is tens of megabytes,
+     and a plain array of numbers costs an order of magnitude more memory
+     (and time) than the bytes it holds. */
+  function Buf(cap) {
+    this.b = new Uint8Array(cap || 65536);
+    this.n = 0;
+  }
+  Buf.prototype.need = function (k) {
+    if (this.n + k <= this.b.length) return;
+    let cap = this.b.length;
+    while (cap < this.n + k) cap *= 2;
+    const nb = new Uint8Array(cap);
+    nb.set(this.b.subarray(0, this.n));
+    this.b = nb;
+  };
+  Buf.prototype.u8 = function (v) { this.need(1); this.b[this.n++] = v & 255; };
+  Buf.prototype.u16 = function (v) { this.need(2); this.b[this.n++] = v & 255; this.b[this.n++] = (v >> 8) & 255; };
+  Buf.prototype.raw = function (a) { this.need(a.length); this.b.set(a, this.n); this.n += a.length; };
+  Buf.prototype.str = function (s) { this.need(s.length); for (let i = 0; i < s.length; i++) this.b[this.n++] = s.charCodeAt(i); };
+  Buf.prototype.out = function () { return this.b.slice(0, this.n); };
+
   function lzwEncode(indices, minCodeSize) {
     const clearCode = 1 << minCodeSize;          // 256
     const eoiCode = clearCode + 1;               // 257
     let codeSize = minCodeSize + 1;
     let nextCode = eoiCode + 1;                  // 258
     let dict = new Map();
-    const bytes = [];
+    const out = new Buf(indices.length + 64);
     let acc = 0, nbits = 0;
 
     function emit(code) {
       acc |= code << nbits;
       nbits += codeSize;
-      while (nbits >= 8) { bytes.push(acc & 255); acc >>>= 8; nbits -= 8; }
+      while (nbits >= 8) { out.u8(acc); acc >>>= 8; nbits -= 8; }
     }
     function resetDict() {
       dict = new Map();
@@ -61,56 +82,58 @@
     }
     emit(prefix);
     emit(eoiCode);
-    if (nbits > 0) bytes.push(acc & 255);
-    return bytes;
+    if (nbits > 0) out.u8(acc);
+    return out.out();
   }
 
   /* frames: [{ indices: Uint8Array (w*h), delayMs: number }] */
   function encode(width, height, palette, frames, loop) {
-    const out = [];
+    const out = new Buf(1 << 20);
     const ncol = 256;
 
-    const pushStr = s => { for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i)); };
-
-    pushStr("GIF89a");
-    out.push(width & 255, (width >> 8) & 255);
-    out.push(height & 255, (height >> 8) & 255);
-    out.push(0xf7, 0, 0);                 // global colour table, 256 entries
+    out.str("GIF89a");
+    out.u16(width);
+    out.u16(height);
+    out.u8(0xf7); out.u8(0); out.u8(0);   // global colour table, 256 entries
     for (let i = 0; i < ncol; i++) {
       const c = palette[i] || [0, 0, 0];
-      out.push(c[0] & 255, c[1] & 255, c[2] & 255);
+      out.u8(c[0]); out.u8(c[1]); out.u8(c[2]);
     }
 
     // NETSCAPE2.0 looping extension
-    out.push(0x21, 0xff, 0x0b);
-    pushStr("NETSCAPE2.0");
-    out.push(0x03, 0x01);
+    out.u8(0x21); out.u8(0xff); out.u8(0x0b);
+    out.str("NETSCAPE2.0");
+    out.u8(0x03); out.u8(0x01);
     const lc = loop === undefined ? 0 : loop;
-    out.push(lc & 255, (lc >> 8) & 255);
-    out.push(0x00);
+    out.u16(lc);
+    out.u8(0x00);
 
     for (let f = 0; f < frames.length; f++) {
       const fr = frames[f];
       const delay = Math.max(2, Math.min(65535, Math.round((fr.delayMs || 100) / 10)));
       // graphic control extension: disposal 1, no transparency
-      out.push(0x21, 0xf9, 0x04, 0x04, delay & 255, (delay >> 8) & 255, 0x00, 0x00);
+      out.u8(0x21); out.u8(0xf9); out.u8(0x04); out.u8(0x04);
+      out.u16(delay);
+      out.u8(0x00); out.u8(0x00);
       // image descriptor
-      out.push(0x2c, 0, 0, 0, 0, width & 255, (width >> 8) & 255,
-               height & 255, (height >> 8) & 255, 0x00);
+      out.u8(0x2c);
+      out.u16(0); out.u16(0);
+      out.u16(width); out.u16(height);
+      out.u8(0x00);
       // image data
-      out.push(8);
+      out.u8(8);
       const data = lzwEncode(fr.indices, 8);
       let p = 0;
       while (p < data.length) {
         const n = Math.min(255, data.length - p);
-        out.push(n);
-        for (let i = 0; i < n; i++) out.push(data[p + i]);
+        out.u8(n);
+        out.raw(data.subarray(p, p + n));
         p += n;
       }
-      out.push(0x00);
+      out.u8(0x00);
     }
-    out.push(0x3b);
-    return new Uint8Array(out);
+    out.u8(0x3b);
+    return out.out();
   }
 
   return { encode: encode, lzwEncode: lzwEncode };

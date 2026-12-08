@@ -628,6 +628,25 @@ function quantize(q, img, w, h) {
   return out;
 }
 
+/* What an animation will cost.  Both numbers are measured on this page's
+   own data, so they are close enough to plan with: a wide frame costs more
+   bytes and more time per frame. */
+const GIF_COST = { 480: 50, 640: 75, 800: 85, 1000: 95 };
+const GIF_TIME = { 480: 0.14, 640: 0.20, 800: 0.24, 1000: 0.29 };
+
+function fmtDuration(sec) {
+  if (sec < 90) return Math.round(sec) + " seconds";
+  return Math.round(sec / 60) + " minutes";
+}
+
+function gifEstimate(frames, width) {
+  const kb = (GIF_COST[width] || 85) * frames;
+  const sec = (GIF_TIME[width] || 0.24) * frames;
+  const size = kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " kB";
+  return frames + " frames at " + width + " px ≈ " + size +
+         ", about " + fmtDuration(sec);
+}
+
 function gifSize(w) {
   const headH = 44, mapH = Math.round(w * 40 / 190),
         secH = Math.round(w * 0.30) + 78, footH = 24;
@@ -690,7 +709,9 @@ async function buildGif(opts, onProgress) {
   cv.width = S.w; cv.height = S.h;
   const ctx = cv.getContext("2d", { willReadFrequently: true });
   const frames = [];
+  const t0 = performance.now();
   for (let k = 0; k < count; k++) {
+    if (opts.signal && opts.signal.cancelled) return null;
     const i = start + k;
     const rec = await loadDay(i);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -701,7 +722,7 @@ async function buildGif(opts, onProgress) {
     });
     const img = ctx.getImageData(0, 0, S.w, S.h);
     frames.push({ indices: quantize(quant, img, S.w, S.h), delayMs: opts.delay });
-    if (onProgress) onProgress(k + 1, count);
+    if (onProgress) onProgress(k + 1, count, (performance.now() - t0) / 1000);
     await new Promise(r => setTimeout(r, 0));
   }
   const bytes = GifWriter.encode(S.w, S.h, pal, frames, 0);
@@ -770,18 +791,49 @@ async function init() {
   const speedOut = () => { gSpeedOut.textContent = gSpeed.value + " ms / frame"; };
   speedOut();
   gSpeed.addEventListener("input", speedOut);
+  const gCancel = document.getElementById("gifCancel");
+  const gEstimate = document.getElementById("gifEstimate");
+  let signal = null;
+
+  const showEstimate = () => {
+    const f = parseInt(gFrames.value, 10) || 24;
+    const w = parseInt(gSize.value, 10) || 640;
+    gEstimate.textContent = gifEstimate(f, w);
+  };
+  showEstimate();
+  gFrames.addEventListener("input", showEstimate);
+  gSize.addEventListener("change", showEstimate);
+
+  gCancel.addEventListener("click", () => {
+    if (signal) { signal.cancelled = true; gStatus.textContent = "cancelling…"; }
+  });
+
   gMake.addEventListener("click", async () => {
     gMake.disabled = true;
+    gCancel.classList.add("on");
+    /* clear what is on screen first: a stale preview must never be
+       mistaken for the one just rendered */
+    gPreview.removeAttribute("src");
+    gPreview.classList.remove("on");
+    gDownload.classList.remove("on");
     gDownload.removeAttribute("href");
-    gStatus.textContent = "rendering…";
+    const frames = parseInt(gFrames.value, 10) || 24;
+    const width = parseInt(gSize.value, 10) || 640;
+    gStatus.textContent = "starting … " + gifEstimate(frames, width);
+    signal = { cancelled: false };
     try {
       const res = await buildGif({
-        frames: parseInt(gFrames.value, 10) || 24,
+        frames: frames,
         delay: parseInt(gSpeed.value, 10) || 300,
-        width: parseInt(gSize.value, 10) || 640
-      }, (done, total) => {
-        gStatus.textContent = "rendering frame " + done + " of " + total + "…";
+        width: width,
+        signal: signal
+      }, (done, total, elapsed) => {
+        const left = done > 0 ? (total - done) * (elapsed / done) : 0;
+        gStatus.textContent = "rendering frame " + done + " of " + total +
+          " · " + Math.round(elapsed) + " s elapsed" +
+          (left > 2 ? " · about " + fmtDuration(left) + " to go" : "");
       });
+      if (!res) { gStatus.textContent = "cancelled"; return; }
       const blob = new Blob([res.bytes], { type: "image/gif" });
       if (gPreview.dataset.url) URL.revokeObjectURL(gPreview.dataset.url);
       const url = URL.createObjectURL(blob);
@@ -795,8 +847,11 @@ async function init() {
         " frames · " + (blob.size / 1024).toFixed(0) + " kB";
     } catch (err) {
       gStatus.textContent = "failed: " + err.message;
+    } finally {
+      gMake.disabled = false;
+      gCancel.classList.remove("on");
+      signal = null;
     }
-    gMake.disabled = false;
   });
   document.getElementById("d0").textContent = fmtDate(manifest.days[0]);
   document.getElementById("d1").textContent = fmtDate(manifest.days[manifest.days.length - 1]);
