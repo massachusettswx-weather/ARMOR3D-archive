@@ -43,8 +43,8 @@ const state = {
   timer: null,
   land: null,
   loading: true,
-  palette: "ref",
-  refTable: null
+  palette: "house",
+  houseTable: null
 };
 
 function bandEdges(vmin, vmax) {
@@ -74,7 +74,7 @@ function bandEdges(vmin, vmax) {
    The value range, the encoding and the contours are identical for all
    three, so the colour map is a presentation choice and nothing else moves. */
 const PALETTES = [
-  { id: "ref",   label: "Reference ramp" },
+  { id: "house", label: "House ramp" },
   { id: "ncep",  label: "NCEP 500 mb (smooth)" },
   { id: "bands", label: "NCEP 500 mb (hard bands)" }
 ];
@@ -91,18 +91,14 @@ function rampNodes() {
 function buildLUT(kind) {
   const lut = new Uint8Array(256 * 3);
 
-  /* the reference ramp, read off the published graphic */
-  if (kind === "ref") {
-    const t = state.refTable || [];
-    if (t.length < 2) return lut;
+  /* the house ramp: our own table, built in OKLab */
+  if (kind === "house") {
+    const t = (state.houseTable && state.houseTable.colors) || [];
+    if (t.length < 256) return lut;
     for (let i = 0; i < 256; i++) {
-      const v = AMIN + (i / 255) * (AMAX - AMIN);
-      let k = 0;
-      while (k < t.length - 2 && v > t[k + 1][0]) k++;
-      const a = t[k], b = t[k + 1];
-      const f = Math.max(0, Math.min(1, (v - a[0]) / ((b[0] - a[0]) || 1)));
-      for (let j = 0; j < 3; j++)
-        lut[i * 3 + j] = Math.round(a[j + 1] + (b[j + 1] - a[j + 1]) * f);
+      lut[i * 3] = t[i][0];
+      lut[i * 3 + 1] = t[i][1];
+      lut[i * 3 + 2] = t[i][2];
     }
     return lut;
   }
@@ -738,9 +734,9 @@ async function buildGif(opts, onProgress) {
 /* -------------------------------------------------------------------- init */
 async function init() {
   try {
-    state.refTable = await getJSON("data/palette_ref.json");
-  } catch (e) { state.refTable = null; }
-  state.palette = "ref";
+    state.houseTable = await getJSON("data/palette_house.json");
+  } catch (e) { state.houseTable = null; }
+  state.palette = "house";
   state.lut = buildLUT(state.palette);
   const manifest = await getJSON("data/manifest.json");
   state.manifest = manifest;
@@ -778,8 +774,8 @@ async function init() {
     state.palette = palSel.value;
     state.lut = buildLUT(state.palette);
     document.getElementById("colortable").textContent =
-      state.palette === "ref"
-        ? "Colour table: reference ramp (sampled from a published equatorial Pacific graphic)"
+      state.palette === "house"
+        ? "Colour table: house ramp (built for this archive)"
         : "Colour table: NCEP 500 mb geopotential height anomaly palette";
     show(state.day);
   });

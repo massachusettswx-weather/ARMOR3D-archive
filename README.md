@@ -11,18 +11,19 @@ from the Copernicus Marine NRT stream.
 * **Domain**: 120E-80W, 5S-5N band mean, 0-500 m.
 * **Baseline**: a 1993-2020 ARMOR3D monthly climatology, built from the
   multi-year monthly stream (the product ships no climatology field).
-* **Colour table**: three maps for one field, switchable on the page.
-  The default is the **reference ramp**, sampled pixel by pixel off a published
-  equatorial Pacific graphic: magenta, purple, blue, white on zero, yellow,
-  orange, red, black. The other two are the NCEP 500 mb geopotential height
-  anomaly palette - the table WeatherBell uses on its 500 mb height anomaly
-  panels - once interpolated into a continuous ramp and once as its hard 17
-  bands; its band colours were sampled pixel by pixel from the CPC's own
-  "500 hPa Mean Height (contour) and Anomalies (shaded, m)" graphic, so they
-  are exact. The reference ramp's bar is not linear in value (its ticks sit at
-  15, 13, 11, 9 and then every unit down to -6), so its colours were read off
-  the bar at the value each one carries; the table is `data/palette_ref.json`
-  and the site and the figure share it.
+* **Colour table**: three maps for one field, switchable on the page. The default
+  is the **house ramp**, our own table: deep petrol blue at the cold end, a warm
+  white on zero, out through sand and orange to brick and a dark ember. Its
+  anchors are ours and the ramp between them is interpolated in OKLab, so the
+  steps stay perceptually even and the lightness falls away from zero on both
+  sides - which is what makes the sign of the anomaly readable in greyscale
+  and for a colour-blind reader. The other two are the NCEP 500 mb geopotential
+  height anomaly palette - the table WeatherBell uses on its 500 mb height
+  anomaly panels - once interpolated into a continuous ramp and once as its hard
+  17 bands; its band colours were sampled pixel by pixel from the CPC's own
+  "500 hPa Mean Height (contour) and Anomalies (shaded, m)" graphic, so they are
+  exact. The house ramp lives in `data/palette_house.json` and the site and the
+  figure share it, so the two cannot drift apart.
 
 ## What the page shows
 
