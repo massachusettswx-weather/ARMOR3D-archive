@@ -23,7 +23,8 @@ def stamp(docs):
     v = h.hexdigest()[:12]
     idx = os.path.join(docs, "index.html")
     s = open(idx, encoding="utf-8").read()
-    s = re.sub(r'((?:app\.js|style\.css|gif\.js))(?:\?v=[0-9a-f]+)?',
+    # only the attributes, so the prose in the page is left alone
+    s = re.sub(r'((?:src|href)="(?:app\.js|style\.css|gif\.js))(?:\?v=[0-9a-f]+)?',
                lambda m: m.group(1) + "?v=" + v, s)
     open(idx, "w", encoding="utf-8").write(s)
     return v

@@ -103,9 +103,9 @@
 <script src="app.js?v=65edf7fbdbb6"></script>
 <script>
 /* If this page is newer than the scripts it loaded, the browser may have
-   served a cached app.js?v=65edf7fbdbb6 from before the GIF exporter existed - the panel
-   would be there and the button would do nothing.  Catch that here and
-   force one clean reload; the session flag keeps it from looping. */
+   served a cached copy of the script from before the GIF exporter existed -
+   the panel would be there and the button would do nothing.  Catch that here
+   and force one clean reload; the session flag keeps it from looping. */
 setTimeout(function () {
   if (typeof GifWriter !== "undefined" && typeof buildGif === "function") return;
   try {
