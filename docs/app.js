@@ -376,7 +376,7 @@ function drawSectionInto(ctx, w, h, data, o) {
     ctx.beginPath(); ctx.moveTo(L - 4, y); ctx.lineTo(L, y); ctx.stroke();
   }
   ctx.save();
-  ctx.translate(16, T + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.translate(o.lab || 16, T + ph / 2); ctx.rotate(-Math.PI / 2);
   ctx.textAlign = "center"; ctx.fillText("Depth (m)", 0, 0);
   ctx.restore();
 
@@ -662,7 +662,7 @@ function drawGifFrame(ctx, S, data, iso, o) {
   ctx.save();
   ctx.translate(0, S.headH + S.mapH);
   drawSectionInto(ctx, w, S.secH, data, {
-    lut: o.lut, smooth: false, fs: fs, L: 52, R: 10, T: 6, B: 78
+    lut: o.lut, smooth: false, fs: fs, L: 58, R: 10, T: 6, B: 78, lab: 12
   });
   ctx.restore();
 
