@@ -11,12 +11,18 @@ from the Copernicus Marine NRT stream.
 * **Domain**: 120E-80W, 5S-5N band mean, 0-500 m.
 * **Baseline**: a 1993-2020 ARMOR3D monthly climatology, built from the
   multi-year monthly stream (the product ships no climatology field).
-* **Colour table**: the NCEP 500 mb geopotential height anomaly palette - the
-  table WeatherBell uses on its 500 mb height anomaly panels. Discrete 17 bands:
-  deep blue, blue, light blue, pale cyan, white on zero, pale yellow, yellow,
-  amber, orange, red, dark red. The band colours were sampled pixel by pixel
-  from the CPC's own "500 hPa Mean Height (contour) and Anomalies (shaded, m)"
-  graphic, so they are exact.
+* **Colour table**: three maps for one field, switchable on the page.
+  The default is the **reference ramp**, sampled pixel by pixel off a published
+  equatorial Pacific graphic: magenta, purple, blue, white on zero, yellow,
+  orange, red, black. The other two are the NCEP 500 mb geopotential height
+  anomaly palette - the table WeatherBell uses on its 500 mb height anomaly
+  panels - once interpolated into a continuous ramp and once as its hard 17
+  bands; its band colours were sampled pixel by pixel from the CPC's own
+  "500 hPa Mean Height (contour) and Anomalies (shaded, m)" graphic, so they
+  are exact. The reference ramp's bar is not linear in value (its ticks sit at
+  15, 13, 11, 9 and then every unit down to -6), so its colours were read off
+  the bar at the value each one carries; the table is `data/palette_ref.json`
+  and the site and the figure share it.
 
 ## What the page shows
 
@@ -24,8 +30,36 @@ from the Copernicus Marine NRT stream.
    selected day.
 2. The depth section for the selected day, with the 20 degC isotherm and the
    climatological 20 degC isotherm.
-3. A depth-time Hovmöller of the band-mean anomaly - click it to pick a date.
-4. A date slider, play button and a "Latest" button.
+3. A date slider, play button and a "Latest" button.
+4. A colour-map selector, and a GIF export: the user picks the number of
+   frames, the speed and the size, and gets the animation back as a download.
+
+## The GIF export
+
+The page can hand the day-by-day picture back as an animated GIF. The user
+picks how many frames, how fast they run and how wide the frame is; the
+animation covers the days up to the one on screen and comes back as
+`armor3d_<first>_<last>_<n>f.gif`.
+
+The file is written in the browser by `docs/gif.js`, a small GIF89a writer
+with its own LZW encoder - no library and no CDN, so the page keeps no
+external dependency and the archive stays a static site. The palette is ours
+(240 field colours and 16 for the chrome), the field is drawn with the
+smoothing off so every field pixel is exactly one palette entry, and the
+frames therefore go in as palette indices with nothing to quantise.
+
+Two things are worth knowing if you touch the writer:
+
+* **The LZW code size must grow one code later than it looks.** The encoder
+  adds its new table entry one step before the decoder does, so the code size
+  has to be raised when the code about to be handed out no longer fits in the
+  current width, and the raise applies to the *following* emission. Getting
+  that off by one desynchronises the decoder and the file reads as a broken
+  data stream. `test_gif.js` writes a set of test GIFs and `check_gif.py`
+  reads them back with Pillow, pixel for pixel.
+* **The contour pass is what a GIF render spends its time on.** It used to
+  walk the whole grid once per level; it now walks it once and tests every
+  level on the same cell, which took a 24-frame render from 10 s to 5.5 s.
 
 ## The daily update
 
@@ -63,7 +97,8 @@ To refresh by hand:
 | `fix_isoc.py` | refreshes the climatological isotherm in the stored records |
 | `update.py` | the daily update entry point |
 | `build_clim.py`, `finalize_clim.py` | the 1993-2020 climatology build |
-| `wbcolormap.py` | the anomaly colour table |
+| `wbcolormap.py` | the anomaly colour tables |
+| `docs/gif.js` | the GIF89a writer the page uses to build the animation |
 | `plot_final.py` | the single-date figure (PNG and PDF) |
 
 ## Traps worth remembering
@@ -88,10 +123,12 @@ To refresh by hand:
   columns) and carries its own longitude axis, so the surface has to be
   read over the wider window. Read over the section's window instead, the
   map comes out shifted by 20 degrees with its western edge empty.
-* **The Hovmöller payload is day-major.** The page reads
-  `codes[day * 37 + level]`, so the file carries one 37-level column per day:
-  the zonal mean of the band section. It is rebuilt from the day files
-  themselves, so the update job needs no scratch state.
+* **The Hovmöller payload was day-major.** The page read
+  `codes[day * 37 + level]`, so the file carried one 37-level column per day:
+  the zonal mean of the band section. It was rebuilt from the day files
+  themselves, so the update job needed no scratch state. The panel itself is
+  gone now; the entry is here because the same shape of bug is easy to
+  reintroduce.
 ### How the daily update is kept alive
 
 The update job itself lives in this repo (`ARMOR3D archive update`): it pulls
