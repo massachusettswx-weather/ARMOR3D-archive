@@ -186,6 +186,21 @@ function buildContours(grid, nrows, ncols) {
   return out;
 }
 
+/* The handle, on the graphic itself.  It is drawn with a light halo so it
+   reads over any colour of the field. */
+function drawHandle(ctx, x, y) {
+  ctx.save();
+  ctx.font = "bold 13px Helvetica, Arial, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.strokeText("@Massachusettswx", x, y);
+  ctx.fillStyle = C_TEXT;
+  ctx.fillText("@Massachusettswx", x, y);
+  ctx.restore();
+}
+
 /* ----------------------------------------------------------------- drawing */
 function drawSection(data) {
   const cv = document.getElementById("sec");
@@ -277,6 +292,9 @@ function drawSection(data) {
     ctx.fillText(String(v), x, cbY + cbH + 3);
   }
   ctx.fillText("Temperature anomaly (°C)", L + pw / 2, cbY + cbH + 18);
+
+  /* the handle, under the colour bar's right end */
+  drawHandle(ctx, w - 10, cbY + cbH + 16);
 }
 
 function drawIso(ctx, arr, nlon, L, pw, ph, zy, isoY, dashed) {
@@ -304,6 +322,9 @@ function drawMap(data) {
   if (state.land) drawLand(ctx, w, h);
   ctx.strokeStyle = "rgba(17,24,39,0.55)"; ctx.lineWidth = 0.8;
   ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+
+  /* the handle, opposite the panel's title */
+  drawHandle(ctx, w - 10, 8);
 }
 
 function drawLand(ctx, w, h) {
