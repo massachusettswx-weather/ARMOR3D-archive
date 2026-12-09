@@ -43,8 +43,9 @@ const state = {
   timer: null,
   land: null,
   loading: true,
-  palette: "house",
+  palette: "ref",
   houseTable: null,
+  refTable: null,
   mapView: "pacific"
 };
 
@@ -65,16 +66,19 @@ function bandEdges(vmin, vmax) {
    The colours are the same in both: the table sampled pixel by pixel from the
    CPC 500 mb geopotential height anomaly graphic. */
 /* --------------------------------------------------------------- palettes */
-/* Three colour maps for one field:
-     ref   - the reference ramp, sampled pixel by pixel off a published
-             equatorial Pacific graphic: magenta -> purple -> blue -> white on
-             zero -> yellow -> orange -> red -> black.  The default.
+/* Four colour maps for one field:
+     ref   - the reference ramp: the colour bar we were given.  Magenta at the
+             cold extreme, purple, indigo, violet, green, blue and pale cyan
+             into a neutral band on zero, then yellow, tan, orange, red and
+             dark red out to the brown tail.  The default.
+     house - the house ramp, our own table for this archive.
      ncep  - the NCEP 500 mb geopotential height anomaly table (the one
              WeatherBell and the CPC draw), interpolated into a ramp.
      bands - that same table as the hard 17 bands.
    The value range, the encoding and the contours are identical for all
-   three, so the colour map is a presentation choice and nothing else moves. */
+   four, so the colour map is a presentation choice and nothing else moves. */
 const PALETTES = [
+  { id: "ref",   label: "Reference ramp" },
   { id: "house", label: "House ramp" },
   { id: "ncep",  label: "NCEP 500 mb (smooth)" },
   { id: "bands", label: "NCEP 500 mb (hard bands)" }
@@ -124,6 +128,18 @@ function rampNodes() {
 function buildLUT(kind) {
   const lut = new Uint8Array(256 * 3);
 
+  /* the reference ramp: the supplied bar, neutral band on zero */
+  if (kind === "ref") {
+    const t = (state.refTable && state.refTable.colors) || [];
+    if (t.length < 256) return lut;
+    for (let i = 0; i < 256; i++) {
+      lut[i * 3] = t[i][0];
+      lut[i * 3 + 1] = t[i][1];
+      lut[i * 3 + 2] = t[i][2];
+    }
+    return lut;
+  }
+
   /* the house ramp: our own table, built in OKLab */
   if (kind === "house") {
     const t = (state.houseTable && state.houseTable.colors) || [];
@@ -168,6 +184,13 @@ function buildLUT(kind) {
 function paletteLabel(kind) {
   const p = PALETTES.find(x => x.id === kind);
   return p ? p.label : kind;
+}
+
+/* what the footer says about the colour table in use */
+function colourTableNote(kind) {
+  if (kind === "ref") return "Colour table: reference ramp";
+  if (kind === "house") return "Colour table: house ramp (built for this archive)";
+  return "Colour table: NCEP 500 mb geopotential height anomaly palette";
 }
 
 function deq(q) {
@@ -805,7 +828,10 @@ async function init() {
   try {
     state.houseTable = await getJSON("data/palette_house.json");
   } catch (e) { state.houseTable = null; }
-  state.palette = "house";
+  try {
+    state.refTable = await getJSON("data/palette_rainbow.json");
+  } catch (e) { state.refTable = null; }
+  state.palette = "ref";
   state.lut = buildLUT(state.palette);
   const manifest = await getJSON("data/manifest.json");
   state.manifest = manifest;
@@ -842,10 +868,7 @@ async function init() {
   palSel.addEventListener("change", () => {
     state.palette = palSel.value;
     state.lut = buildLUT(state.palette);
-    document.getElementById("colortable").textContent =
-      state.palette === "house"
-        ? "Colour table: house ramp (built for this archive)"
-        : "Colour table: NCEP 500 mb geopotential height anomaly palette";
+    document.getElementById("colortable").textContent = colourTableNote(state.palette);
     show(state.day);
   });
 

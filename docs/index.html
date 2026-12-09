@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ARMOR3D Subsurface Temperature Anomaly - Equatorial Pacific</title>
-<link rel="stylesheet" href="style.css?v=1e8905790889">
+<link rel="stylesheet" href="style.css?v=0864ef12da63">
 </head>
 <body>
 <header class="top">
@@ -51,6 +51,7 @@
     </label>
     <label class="pick">Colour map
       <select id="palette">
+        <option value="ref" selected>Reference ramp</option>
         <option value="house">House ramp</option>
         <option value="ncep">NCEP 500 mb (smooth)</option>
         <option value="bands">NCEP 500 mb (hard bands)</option>
@@ -94,15 +95,15 @@
 <footer>
   <div class="col">
     <div>Data: Copernicus Marine Service, ARMOR3D (CLS), MULTIOBS_GLO_PHY_TSUV_3D_MYNRT_015_012 (DOI 10.48670/moi-00052)</div>
-    <div id="colortable">Colour table: house ramp (built for this archive)</div>
+    <div id="colortable">Colour table: reference ramp</div>
   </div>
   <div class="handle">@Massachusettswx</div>
 </footer>
 
 <div class="loading" id="loading">loading the archive&hellip;</div>
 
-<script src="gif.js?v=1e8905790889"></script>
-<script src="app.js?v=1e8905790889"></script>
+<script src="gif.js?v=0864ef12da63"></script>
+<script src="app.js?v=0864ef12da63"></script>
 <script>
 /* If this page is newer than the scripts it loaded, the browser may have
    served a cached copy of the script from before the GIF exporter existed -

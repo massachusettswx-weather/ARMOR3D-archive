@@ -15,6 +15,7 @@ SOURCES = [
     "anom.py", "armor.py", "armor_daily.py", "build_clim.py", "build_land.py",
     "build_maps.py", "build_site.py", "build_surf.py", "build_surf_all.py",
     "extract.py", "finalize_clim.py", "finalize_surf.py", "keys.py",
+    "make_house_palette.py", "make_ref_palette.py",
     "plot_final.py", "prep_static.py", "publish.py", "stamp_assets.py",
     "update.py", "wbcolormap.py",
 ]

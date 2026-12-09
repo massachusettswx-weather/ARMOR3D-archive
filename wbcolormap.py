@@ -117,6 +117,35 @@ def house_ramp(path=None):
     cols = [(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0) for c in tab['colors']]
     return ListedColormap(cols, name='house_ramp')
 
+def ref_ramp(path=None):
+    """The reference ramp: the colour bar we were given.
+
+    Magenta at the cold extreme, purple, indigo, violet, green, blue and pale
+    cyan into a neutral band on zero, then yellow, tan, orange, red and dark
+    red out to the brown tail.  The bar carried no numbers, so the value
+    anchoring is ours: the neutral band sits on zero and the two halves of
+    the bar are stretched over our own cold and warm halves.
+
+    The table lives in data/palette_rainbow.json and is the same table the
+    site uses, so the page and the figure cannot drift apart.
+    """
+    import json
+    import os
+    from matplotlib.colors import ListedColormap
+    if path is None:
+        here = os.path.dirname(os.path.abspath(__file__))
+        for cand in (os.path.join(here, 'data', 'palette_rainbow.json'),
+                     os.path.join(here, 'docs', 'data', 'palette_rainbow.json')):
+            if os.path.exists(cand):
+                path = cand
+                break
+        else:
+            raise IOError('palette_rainbow.json not found')
+    tab = json.load(open(path))
+    cols = [(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0) for c in tab['colors']]
+    return ListedColormap(cols, name='ref_ramp')
+
+
 def smooth_ramp(vmin=-8.0, vmax=15.0):
     """The same 17 colours as a CONTINUOUS ramp.
 
