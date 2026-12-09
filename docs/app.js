@@ -380,17 +380,37 @@ function drawHandle(ctx, x, y, fs) {
    frames share this code; only the size, the palette and the smoothing
    differ. */
 function drawSectionInto(ctx, w, h, data, o) {
-  const L = o.L, R = o.R, T = o.T, B = o.B;
-  const pw = w - L - R, ph = h - T - B;
+  const T = o.T, B = o.B;
+  const ph = h - T - B;
   const fs = o.fs || 1;
   const nlev = state.depth.length, nlon = state.lons.length;
+  const v = mapView();
 
-  drawGrid(ctx, data.sec, nlev, nlon, o.lut, L, T, pw, ph, o.smooth);
+  /* The panel's longitude window is the map's window, so the map above and
+     the section below line up: the same x is the same longitude in both, and
+     the section runs the full width of the panel. */
+  const wlon0 = v.lon0, wlon1 = v.lon1;
+  const xOf = lon => (lon - wlon0) / (wlon1 - wlon0) * w;
+
+  /* the section's own data inside that window */
+  const dlon0 = state.lons[0], dlon1 = state.lons[nlon - 1];
+  const lo = Math.max(wlon0, dlon0), hi = Math.min(wlon1, dlon1);
+  const hasData = hi > lo;
+  const dx0 = hasData ? xOf(lo) : 0, dx1 = hasData ? xOf(hi) : 0;
+  const c0 = hasData ? Math.max(0, Math.round((lo - dlon0) / (dlon1 - dlon0) * (nlon - 1))) : 0;
+  const c1 = hasData ? Math.min(nlon, Math.round((hi - dlon0) / (dlon1 - dlon0) * (nlon - 1)) + 1) : 0;
+  const xOfCol = c => xOf(dlon0 + c / (nlon - 1) * (dlon1 - dlon0));
+
+  /* the field */
+  if (hasData) {
+    drawGrid(ctx, data.sec, nlev, nlon, o.lut, dx0, T, dx1 - dx0, ph, o.smooth,
+             { r0: 0, r1: nlev, c0: c0, c1: c1, flip: false });
+  }
 
   /* contour lines every 1 degC */
   ctx.save();
   ctx.beginPath();
-  ctx.rect(L, T, pw, ph);
+  ctx.rect(dx0, T, dx1 - dx0, ph);
   ctx.clip();
   ctx.strokeStyle = "rgba(17,24,39,0.28)";
   ctx.lineWidth = 0.6;
@@ -401,9 +421,9 @@ function drawSectionInto(ctx, w, h, data, o) {
     const segs = cont[k];
     ctx.beginPath();
     for (const s of segs) {
-      const x0 = L + s[0] / (nlon - 1) * pw;
+      const x0 = xOfCol(s[0]);
       const y0 = T + s[1] / (nlev - 1) * ph;
-      const x1 = L + s[2] / (nlon - 1) * pw;
+      const x1 = xOfCol(s[2]);
       const y1 = T + s[3] / (nlev - 1) * ph;
       ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
     }
@@ -415,55 +435,63 @@ function drawSectionInto(ctx, w, h, data, o) {
   const zy = d => T + d / DEPTH_MAX * ph;
   const isoY = q => q === 255 ? NaN : q * 2;
   ctx.lineWidth = 2.0; ctx.strokeStyle = "#0b0b0b";
-  drawIso(ctx, data.iso, nlon, L, pw, ph, zy, isoY, false);
+  drawIso(ctx, data.iso, nlon, xOfCol, zy, isoY, false);
   ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]);
-  drawIso(ctx, data.isoc, nlon, L, pw, ph, zy, isoY, true);
+  drawIso(ctx, data.isoc, nlon, xOfCol, zy, isoY, true);
   ctx.setLineDash([]);
 
-  /* frame */
+  /* frame: the panel is as wide as the map above it */
   ctx.strokeStyle = C_LINE; ctx.lineWidth = 1;
-  ctx.strokeRect(L + 0.5, T + 0.5, pw - 1, ph - 1);
+  ctx.strokeRect(0.5, T + 0.5, w - 1, ph - 1);
 
-  /* depth axis */
-  ctx.fillStyle = C_TEXT; ctx.font = (12 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
+  /* depth axis, inside the panel: the field runs to the edge, so the labels
+     sit on it with a light halo */
+  ctx.font = (12 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.85)";
   for (let d = 0; d <= DEPTH_MAX; d += 100) {
-    const y = zy(d);
-    ctx.fillText(String(d), L - 8, y);
-    ctx.strokeStyle = "#c7ced6";
-    ctx.beginPath(); ctx.moveTo(L - 4, y); ctx.lineTo(L, y); ctx.stroke();
+    /* the end labels sit just inside the panel, not straddling its edge */
+    const y = Math.max(T + 7, Math.min(T + ph - 7, zy(d)));
+    ctx.strokeText(String(d), dx0 + 40, y);
+    ctx.fillStyle = C_TEXT;
+    ctx.fillText(String(d), dx0 + 40, y);
   }
   ctx.save();
-  ctx.translate(o.lab || 16, T + ph / 2); ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = "center"; ctx.fillText("Depth (m)", 0, 0);
+  ctx.translate(dx0 + 10, T + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.strokeText("Depth (m)", 0, 0);
+  ctx.fillStyle = C_TEXT; ctx.fillText("Depth (m)", 0, 0);
   ctx.restore();
 
   /* longitude axis */
-  ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const lo0 = state.lons[0], lo1 = state.lons[nlon - 1];
+  ctx.textBaseline = "top"; ctx.fillStyle = C_TEXT;
   for (let t = 120; t <= 280; t += 20) {
-    const x = L + (t - lo0) / (lo1 - lo0) * pw;
+    const x = xOf(t);
     let lab = t === 180 ? "180°" : (t < 180 ? t + "°E" : (360 - t) + "°W");
+    ctx.textAlign = (x < 34) ? "left" : (x > w - 34 ? "right" : "center");
     ctx.fillText(lab, x, T + ph + 4);
   }
-  ctx.fillText("Longitude", L + pw / 2, T + ph + 19);
+  ctx.textAlign = "center";
+  ctx.fillText("Longitude", (dx0 + dx1) / 2, T + ph + 19);
 
   /* colour bar */
   const cbY = T + ph + 40, cbH = 12;
-  const n = o.lut.length / 3;
+  const bw = dx1 - dx0, n = o.lut.length / 3;
   for (let i = 0; i < n; i++) {
     ctx.fillStyle = "rgb(" + o.lut[i * 3] + "," + o.lut[i * 3 + 1] + "," + o.lut[i * 3 + 2] + ")";
-    ctx.fillRect(L + i / n * pw, cbY, pw / n + 1, cbH);
+    ctx.fillRect(dx0 + i / n * bw, cbY, bw / n + 1, cbH);
   }
   ctx.strokeStyle = C_LINE; ctx.lineWidth = 1;
-  ctx.strokeRect(L + 0.5, cbY + 0.5, pw - 1, cbH - 1);
+  ctx.strokeRect(dx0 + 0.5, cbY + 0.5, bw - 1, cbH - 1);
   ctx.fillStyle = C_TEXT; ctx.font = (11 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
-  ctx.textBaseline = "top"; ctx.textAlign = "center";
+  ctx.textBaseline = "top";
   for (let v = -8; v <= 15; v++) {
-    const x = L + (v - AMIN) / (AMAX - AMIN) * pw;
+    const x = dx0 + (v - AMIN) / (AMAX - AMIN) * bw;
+    ctx.textAlign = (v === -8) ? "left" : (v === 15 ? "right" : "center");
     ctx.fillText(String(v), x, cbY + cbH + 3);
   }
-  ctx.fillText("Temperature anomaly (°C)", L + pw / 2, cbY + cbH + 18);
+  ctx.textAlign = "center";
+  ctx.fillText("Temperature anomaly (°C)", (dx0 + dx1) / 2, cbY + cbH + 18);
 
   /* the handle, under the colour bar's right end */
   drawHandle(ctx, w - 10, cbY + cbH + 16, fs);
@@ -476,17 +504,17 @@ function drawSection(data) {
   const { ctx, w, h } = fitCanvas(cv);
   ctx.clearRect(0, 0, w, h);
   drawSectionInto(ctx, w, h, data, {
-    lut: state.lut, smooth: true, fs: 1, L: 52, R: 10, T: 8, B: 86
+    lut: state.lut, smooth: true, fs: 1, T: 8, B: 86
   });
 }
 
-function drawIso(ctx, arr, nlon, L, pw, ph, zy, isoY, dashed) {
+function drawIso(ctx, arr, nlon, xOfCol, zy, isoY, dashed) {
   ctx.beginPath();
   let started = false;
   for (let c = 0; c < nlon; c++) {
     const v = isoY(arr[c]);
     if (isNaN(v)) { started = false; continue; }
-    const x = L + c / (nlon - 1) * pw;
+    const x = xOfCol(c);
     const y = zy(v);
     if (!started) { ctx.moveTo(x, y); started = true; }
     else ctx.lineTo(x, y);
@@ -502,8 +530,21 @@ function drawMapInto(ctx, w, h, data, o) {
   ctx.strokeStyle = "rgba(17,24,39,0.55)"; ctx.lineWidth = 0.8;
   ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
 
-  /* the handle, opposite the panel's title */
-  drawHandle(ctx, w - 10, 8, o.fs || 1);
+  /* the section's extent, when the map is wider than the section itself */
+  const nlon = state.lons.length;
+  const dlon0 = state.lons[0], dlon1 = state.lons[nlon - 1];
+  if (dlon0 > v.lon0 + 1 || dlon1 < v.lon1 - 1) {
+    const bx0 = (dlon0 - v.lon0) / (v.lon1 - v.lon0) * w;
+    const bx1 = (dlon1 - v.lon0) / (v.lon1 - v.lon0) * w;
+    ctx.strokeStyle = "rgba(17,24,39,0.8)"; ctx.lineWidth = 1.4;
+    ctx.strokeRect(bx0 + 0.5, 0.5, bx1 - bx0 - 1, h - 1);
+    ctx.font = (11 * (o.fs || 1)).toFixed(1) + "px Helvetica, Arial, sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.strokeText("box = the section below", w - 6, 6);
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("box = the section below", w - 6, 6);
+  }
 }
 
 function drawMap(data) {
@@ -769,7 +810,7 @@ function drawGifFrame(ctx, S, data, iso, o) {
   ctx.save();
   ctx.translate(0, S.headH + S.mapH);
   drawSectionInto(ctx, w, S.secH, data, {
-    lut: o.lut, smooth: false, fs: fs, L: 58, R: 10, T: 6, B: 78, lab: 12
+    lut: o.lut, smooth: false, fs: fs, T: 6, B: 78
   });
   ctx.restore();
 
