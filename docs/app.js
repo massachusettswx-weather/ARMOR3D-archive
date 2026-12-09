@@ -44,7 +44,8 @@ const state = {
   land: null,
   loading: true,
   palette: "house",
-  houseTable: null
+  houseTable: null,
+  mapView: "pacific"
 };
 
 function bandEdges(vmin, vmax) {
@@ -78,6 +79,38 @@ const PALETTES = [
   { id: "ncep",  label: "NCEP 500 mb (smooth)" },
   { id: "bands", label: "NCEP 500 mb (hard bands)" }
 ];
+
+/* Two windows on the same map, and the second one is the default: the
+   equatorial Pacific the section covers, and the wide tropics behind it.
+   The window is a crop of the stored map, so nothing is re-downloaded. */
+const MAP_VIEWS = [
+  { id: "tropics", label: "Tropics",
+    lon0: 100, lon1: 290, lat0: -20, lat1: 20, latLabel: "20\u00b0S-20\u00b0N" },
+  { id: "pacific", label: "Equatorial Pacific",
+    lon0: 120, lon1: 280, lat0: -8, lat1: 8, latLabel: "8\u00b0S-8\u00b0N" }
+];
+
+function mapView() {
+  return MAP_VIEWS.find(v => v.id === state.mapView) || MAP_VIEWS[1];
+}
+
+/* the rows and columns of the stored map that the window covers */
+function mapCrop(v) {
+  const lons = state.mapLons, lats = state.mapLats;
+  const ncol = lons.length, nrow = lats.length;
+  let c0 = 0, c1 = ncol, r0 = 0, r1 = nrow;
+  for (let i = 0; i < ncol; i++) if (lons[i] >= v.lon0 - 1e-6) { c0 = i; break; }
+  for (let i = ncol - 1; i >= 0; i--) if (lons[i] <= v.lon1 + 1e-6) { c1 = i + 1; break; }
+  for (let i = 0; i < nrow; i++) if (lats[i] >= v.lat0 - 1e-6) { r0 = i; break; }
+  for (let i = nrow - 1; i >= 0; i--) if (lats[i] <= v.lat1 + 1e-6) { r1 = i + 1; break; }
+  return { r0: r0, r1: r1, c0: c0, c1: c1, flip: true };
+}
+
+/* the panel takes the window's own aspect, so the map is not stretched */
+function mapAspect(v) {
+  const c = mapCrop(v);
+  return (c.r1 - c.r0) / (c.c1 - c.c0);
+}
 
 function rampNodes() {
   const nodes = [];
@@ -189,16 +222,22 @@ function fitCanvas(cv) {
   return { ctx, w, h };
 }
 
-function drawGrid(ctx, grid, nrows, ncols, lut, x0, y0, w, h, smooth) {
+function drawGrid(ctx, grid, nrows, ncols, lut, x0, y0, w, h, smooth, crop) {
+  /* a crop is a window on the grid: the rows and columns to draw, and
+     whether the rows are flipped (the map runs south to north, the section
+     runs shallow to deep) */
+  const cr = crop || { r0: 0, r1: nrows, c0: 0, c1: ncols, flip: false };
+  const rows = cr.r1 - cr.r0, cols = cr.c1 - cr.c0;
   const off = document.createElement("canvas");
-  off.width = ncols; off.height = nrows;
+  off.width = cols; off.height = rows;
   const octx = off.getContext("2d");
-  const img = octx.createImageData(ncols, nrows);
+  const img = octx.createImageData(cols, rows);
   const d = img.data;
-  for (let r = 0; r < nrows; r++) {
-    for (let c = 0; c < ncols; c++) {
-      const q = grid[r * ncols + c];
-      const i = (r * ncols + c) * 4;
+  for (let r = 0; r < rows; r++) {
+    const sr = cr.flip ? (cr.r1 - 1 - r) : (cr.r0 + r);
+    for (let c = 0; c < cols; c++) {
+      const q = grid[sr * ncols + (cr.c0 + c)];
+      const i = (r * cols + c) * 4;
       if (q === 255) { d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = 0; }
       else {
         const v = Math.max(0, Math.min(255, q));
@@ -434,8 +473,9 @@ function drawIso(ctx, arr, nlon, L, pw, ph, zy, isoY, dashed) {
 
 function drawMapInto(ctx, w, h, data, o) {
   const nrow = data.nrow || state.mapLats.length, ncol = data.ncol || state.mapLons.length;
-  drawGrid(ctx, data.map, nrow, ncol, o.lut, 0, 0, w, h, o.smooth);
-  if (state.land) drawLand(ctx, w, h);
+  const v = mapView();
+  drawGrid(ctx, data.map, nrow, ncol, o.lut, 0, 0, w, h, o.smooth, mapCrop(v));
+  if (state.land) drawLand(ctx, w, h, v);
   ctx.strokeStyle = "rgba(17,24,39,0.55)"; ctx.lineWidth = 0.8;
   ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
 
@@ -446,15 +486,17 @@ function drawMapInto(ctx, w, h, data, o) {
 function drawMap(data) {
   const cv = document.getElementById("map");
   const cssW = cv.clientWidth;
-  cv.style.height = Math.round(cssW * (40.0 / 190.0)) + "px";
+  cv.style.height = Math.round(cssW * mapAspect(mapView())) + "px";
   const { ctx, w, h } = fitCanvas(cv);
   ctx.clearRect(0, 0, w, h);
   drawMapInto(ctx, w, h, data, { lut: state.lut, smooth: true, fs: 1 });
+  const v = mapView();
+  document.getElementById("maptitle").textContent =
+    "Surface temperature anomaly (0 m) \u00b7 " + v.latLabel;
 }
 
-function drawLand(ctx, w, h) {
-  const x0 = state.mapLons[0], x1 = state.mapLons[state.mapLons.length - 1];
-  const y0 = state.mapLats[0], y1 = state.mapLats[state.mapLats.length - 1];
+function drawLand(ctx, w, h, v) {
+  const x0 = v.lon0, x1 = v.lon1, y0 = v.lat0, y1 = v.lat1;
   const sx = w / (x1 - x0), sy = h / (y1 - y0);
   ctx.save();
   ctx.beginPath();
@@ -464,13 +506,41 @@ function drawLand(ctx, w, h) {
   ctx.strokeStyle = LAND_EDGE;
   ctx.lineWidth = 0.5;
   for (const ring of state.land) {
+    /* The rings come in mixed longitude frames - one coastline is west of
+       Greenwich, the rest east of it - so they are put into the map's
+       frame and unwrapped.  Without that, a coast that crosses Greenwich
+       or the antimeridian is drawn as a streak across the panel, and a
+       coast in the other frame is drawn off the edge of it. */
+    const lons = [];
+    for (let i = 0; i < ring.length; i++) {
+      const x = ((ring[i][0] % 360) + 360) % 360;
+      if (i === 0) { lons.push(x); continue; }
+      let d = x - lons[i - 1];
+      while (d > 180) d -= 360;
+      while (d < -180) d += 360;
+      lons.push(lons[i - 1] + d);
+    }
+    /* and shifted to wherever it overlaps the window */
+    let best = null, bestOv = -Infinity;
+    for (const s of [0, 360, -360, 720, -720]) {
+      const xs = new Array(lons.length);
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < lons.length; i++) {
+        xs[i] = lons[i] + s;
+        if (xs[i] < lo) lo = xs[i];
+        if (xs[i] > hi) hi = xs[i];
+      }
+      const ov = Math.min(hi, x1) - Math.max(lo, x0);
+      if (ov > bestOv) { bestOv = ov; best = xs; }
+    }
+    const px = i => (best[i] - x0) * sx;
+    const py = i => h - (ring[i][1] - y0) * sy;
     /* clip to the polygon, then fill the whole frame: that is a real map
        clip, so land that runs off the edge of the window is cut cleanly */
     ctx.save();
     ctx.beginPath();
     for (let i = 0; i < ring.length; i++) {
-      const px = (ring[i][0] - x0) * sx, py = h - (ring[i][1] - y0) * sy;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (i === 0) ctx.moveTo(px(i), py(i)); else ctx.lineTo(px(i), py(i));
     }
     ctx.closePath();
     ctx.clip();
@@ -478,8 +548,7 @@ function drawLand(ctx, w, h) {
     ctx.restore();
     ctx.beginPath();
     for (let i = 0; i < ring.length; i++) {
-      const px = (ring[i][0] - x0) * sx, py = h - (ring[i][1] - y0) * sy;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (i === 0) ctx.moveTo(px(i), py(i)); else ctx.lineTo(px(i), py(i));
     }
     ctx.stroke();
   }
@@ -644,7 +713,7 @@ function gifEstimate(frames, width) {
 }
 
 function gifSize(w) {
-  const headH = 44, mapH = Math.round(w * 40 / 190),
+  const headH = 44, mapH = Math.round(w * mapAspect(mapView())),
         secH = Math.round(w * 0.30) + 78, footH = 24;
   return { w: w, h: headH + mapH + secH + footH,
            headH: headH, mapH: mapH, secH: secH, footH: footH };
@@ -777,6 +846,14 @@ async function init() {
       state.palette === "house"
         ? "Colour table: house ramp (built for this archive)"
         : "Colour table: NCEP 500 mb geopotential height anomaly palette";
+    show(state.day);
+  });
+
+  /* the map window */
+  const mapSel = document.getElementById("mapview");
+  mapSel.value = state.mapView;
+  mapSel.addEventListener("change", () => {
+    state.mapView = mapSel.value;
     show(state.day);
   });
 
