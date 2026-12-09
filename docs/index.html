@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ARMOR3D Subsurface Temperature Anomaly - Equatorial Pacific</title>
-<link rel="stylesheet" href="style.css?v=930089d11213">
+<link rel="stylesheet" href="style.css?v=ae597eef4ce3">
 </head>
 <body>
 <header class="top">
@@ -62,12 +62,16 @@
   <section class="gifpanel">
     <div class="gifhead">
       <span class="giftitle">Make a GIF</span>
-      <span class="gifhint">Surface map and section, animated over the days up to the selected one.</span>
+      <span class="gifhint">Surface map and section, animated over any stretch of the archive.</span>
     </div>
     <div class="gifrow">
-      <label class="pick">Frames
-        <input type="number" id="gifFrames" min="2" max="720" step="1" value="24">
+      <label class="pick">From
+        <input type="date" id="gifFrom">
       </label>
+      <label class="pick">To
+        <input type="date" id="gifTo">
+      </label>
+      <button id="gifFollow" class="btn follow" title="let the range follow the selected day">follow the day</button>
       <label class="pick wide">Speed
         <input type="range" id="gifSpeed" min="50" max="2000" step="10" value="300">
         <span class="readout" id="gifSpeedOut">300 ms / frame</span>
@@ -102,8 +106,8 @@
 
 <div class="loading" id="loading">loading the archive&hellip;</div>
 
-<script src="gif.js?v=930089d11213"></script>
-<script src="app.js?v=930089d11213"></script>
+<script src="gif.js?v=ae597eef4ce3"></script>
+<script src="app.js?v=ae597eef4ce3"></script>
 <script>
 /* If this page is newer than the scripts it loaded, the browser may have
    served a cached copy of the script from before the GIF exporter existed -

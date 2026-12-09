@@ -46,7 +46,9 @@ const state = {
   palette: "ref",
   houseTable: null,
   refTable: null,
-  mapView: "pacific"
+  mapView: "pacific",
+  gifManual: false,
+  gifReady: false
 };
 
 function bandEdges(vmin, vmax) {
@@ -203,6 +205,50 @@ function fmtDate(iso) {
                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const y = iso.slice(0, 4), m = parseInt(iso.slice(4, 6), 10), d = parseInt(iso.slice(6, 8), 10);
   return d + " " + months[m - 1] + " " + y;
+}
+
+/* the archive's days are "20250101"; the date inputs want "2025-01-01" */
+const isoToDate = iso => iso.slice(0, 4) + "-" + iso.slice(4, 6) + "-" + iso.slice(6, 8);
+const dateToIso = v => (v || "").replace(/-/g, "");
+
+/* ------------------------------------------------------ the GIF's range --
+   Any stretch of the archive can be animated: the range is a pair of dates.
+   Until the user sets one, the range follows the selected day. */
+const GIF_DAYS = 24;                       /* the default length, in days */
+
+function gifSetRange(a, b) {
+  const d = state.manifest.days;
+  a = Math.max(0, Math.min(d.length - 1, a));
+  b = Math.max(0, Math.min(d.length - 1, b));
+  document.getElementById("gifFrom").value = isoToDate(d[a]);
+  document.getElementById("gifTo").value = isoToDate(d[b]);
+}
+
+function gifRange() {
+  const d = state.manifest.days;
+  let a = d.indexOf(dateToIso(document.getElementById("gifFrom").value));
+  let b = d.indexOf(dateToIso(document.getElementById("gifTo").value));
+  if (a < 0) a = 0;
+  if (b < 0) b = d.length - 1;
+  if (a > b) { const t = a; a = b; b = t; }
+  return { a: a, b: b, count: b - a + 1 };
+}
+
+function gifShowEstimate() {
+  const r = gifRange();
+  const w = parseInt(document.getElementById("gifSize").value, 10) || 640;
+  document.getElementById("gifEstimate").textContent =
+    fmtDate(state.manifest.days[r.a]) + " \u2013 " +
+    fmtDate(state.manifest.days[r.b]) + " \u00b7 " + gifEstimate(r.count, w);
+}
+
+/* the range follows the selected day until the user sets one of their own */
+function gifSyncToDay(i) {
+  if (!state.gifReady || state.gifManual) return;
+  const d = state.manifest.days;
+  const b = Math.max(0, Math.min(d.length - 1, i));
+  gifSetRange(Math.max(0, b - GIF_DAYS + 1), b);
+  gifShowEstimate();
 }
 
 /* ------------------------------------------------------------------ fetch */
@@ -645,6 +691,7 @@ async function show(i) {
   const days = state.manifest.days;
   i = Math.max(0, Math.min(days.length - 1, i));
   state.day = i;
+  gifSyncToDay(i);
   const rec = await loadDay(i);
   const iso = days[i];
   document.getElementById("desc").textContent =
@@ -825,9 +872,9 @@ function drawGifFrame(ctx, S, data, iso, o) {
 
 async function buildGif(opts, onProgress) {
   const days = state.manifest.days;
-  const end = Math.max(0, Math.min(state.day, days.length - 1));
-  const count = Math.max(1, Math.min(opts.frames, end + 1));
-  const start = end - count + 1;
+  const start = Math.max(0, Math.min(days.length - 1, opts.start));
+  const end = Math.max(start, Math.min(days.length - 1, opts.end));
+  const count = end - start + 1;
   const S = gifSize(opts.width);
   const pal = gifPalette();
   const fieldLut = gifFieldLut(pal);
@@ -920,7 +967,9 @@ async function init() {
   });
 
   /* the GIF */
-  const gFrames = document.getElementById("gifFrames");
+  const gFrom = document.getElementById("gifFrom");
+  const gTo = document.getElementById("gifTo");
+  const gFollow = document.getElementById("gifFollow");
   const gSpeed = document.getElementById("gifSpeed");
   const gSpeedOut = document.getElementById("gifSpeedOut");
   const gSize = document.getElementById("gifSize");
@@ -935,14 +984,25 @@ async function init() {
   const gEstimate = document.getElementById("gifEstimate");
   let signal = null;
 
-  const showEstimate = () => {
-    const f = parseInt(gFrames.value, 10) || 24;
-    const w = parseInt(gSize.value, 10) || 640;
-    gEstimate.textContent = gifEstimate(f, w);
+  /* any stretch of the archive: the range is a pair of dates, and until the
+     user sets one it follows the selected day */
+  gFrom.min = gTo.min = isoToDate(manifest.days[0]);
+  gFrom.max = gTo.max = isoToDate(manifest.days[manifest.days.length - 1]);
+  const takeRange = () => {
+    state.gifManual = true;
+    gFollow.classList.add("on");
+    gifShowEstimate();
   };
-  showEstimate();
-  gFrames.addEventListener("input", showEstimate);
-  gSize.addEventListener("change", showEstimate);
+  gFrom.addEventListener("change", takeRange);
+  gTo.addEventListener("change", takeRange);
+  gFollow.addEventListener("click", () => {
+    state.gifManual = false;
+    gFollow.classList.remove("on");
+    gifSyncToDay(state.day);
+  });
+  gSize.addEventListener("change", gifShowEstimate);
+  state.gifReady = true;
+  gifSyncToDay(state.day);
 
   gCancel.addEventListener("click", () => {
     if (signal) { signal.cancelled = true; gStatus.textContent = "cancelling…"; }
@@ -957,13 +1017,14 @@ async function init() {
     gPreview.classList.remove("on");
     gDownload.classList.remove("on");
     gDownload.removeAttribute("href");
-    const frames = parseInt(gFrames.value, 10) || 24;
+    const range = gifRange();
+    const frames = range.count;
     const width = parseInt(gSize.value, 10) || 640;
     gStatus.textContent = "starting … " + gifEstimate(frames, width);
     signal = { cancelled: false };
     try {
       const res = await buildGif({
-        frames: frames,
+        start: range.a, end: range.b,
         delay: parseInt(gSpeed.value, 10) || 300,
         width: width,
         signal: signal

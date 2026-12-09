@@ -32,15 +32,17 @@ from the Copernicus Marine NRT stream.
 2. The depth section for the selected day, with the 20 degC isotherm and the
    climatological 20 degC isotherm.
 3. A date slider, play button and a "Latest" button.
-4. A colour-map selector, and a GIF export: the user picks the number of
-   frames, the speed and the size, and gets the animation back as a download.
+4. A colour-map selector, and a GIF export: the user picks the stretch of
+   the archive to animate, the speed and the size, and gets the animation
+   back as a download.
 
 ## The GIF export
 
 The page can hand the day-by-day picture back as an animated GIF. The user
-picks how many frames, how fast they run and how wide the frame is; the
-animation covers the days up to the one on screen and comes back as
-`armor3d_<first>_<last>_<n>f.gif`.
+picks the stretch of the archive to animate (a From and a To date), how fast
+the frames run and how wide the frame is; the animation comes back as
+`armor3d_<first>_<last>_<n>f.gif`.  Until the user sets a range of their own
+it follows the day on screen, and a "follow the day" button puts it back.
 
 The file is written in the browser by `docs/gif.js`, a small GIF89a writer
 with its own LZW encoder - no library and no CDN, so the page keeps no
