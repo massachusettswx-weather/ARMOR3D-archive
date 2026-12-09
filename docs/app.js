@@ -773,15 +773,13 @@ function drawGifFrame(ctx, S, data, iso, o) {
   });
   ctx.restore();
 
-  /* footer: where the data came from, and the handle */
+  /* footer: where the data came from.  The handle is on the graphic itself,
+     under the colour bar, so it is not repeated down here. */
   const fy = S.headH + S.mapH + S.secH;
   ctx.fillStyle = C_MUTED;
   ctx.font = (10.5 * fs).toFixed(1) + "px Helvetica, Arial, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText("Data: Copernicus Marine Service, ARMOR3D (CLS)", 8, fy + 15 * fs);
-  ctx.textAlign = "right";
-  ctx.fillText("@Massachusettswx", w - 8, fy + 15 * fs);
-  ctx.textAlign = "left";
 }
 
 async function buildGif(opts, onProgress) {
