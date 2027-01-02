@@ -724,12 +724,13 @@
   "20261223",
   "20261224",
   "20261225",
-  "20261226"
+  "20261226",
+  "20261227"
  ],
- "latest": "20261226",
- "updated": "01 Jan 2027 10:52 UTC",
+ "latest": "20261227",
+ "updated": "02 Jan 2027 09:39 UTC",
  "baseline": "1993-2020 ARMOR3D monthly climatology",
  "latest_max": "+10.7 \u00b0C",
- "latest_min": "-6.5 \u00b0C",
+ "latest_min": "-6.4 \u00b0C",
  "source": "Copernicus Marine Service, ARMOR3D (CLS), MULTIOBS_GLO_PHY_TSUV_3D_MYNRT_015_012 (DOI 10.48670/moi-00052)"
 }
